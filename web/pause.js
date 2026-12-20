@@ -1,5 +1,5 @@
-import { locate } from './queue.js'
-import { $,api,clamp,round,time,seconds,setTime,pad,dimensions,rangeFill,sourceTime,fileReady,toast,chooseVideo } from './core.js'
+import { bottomAt } from './queue.js'
+import { $,api,clamp,round,time,seconds,setTime,pad,dimensions,rangeFill,fileReady,toast,chooseVideo } from './core.js'
 import { icon } from './icons.js'
 import { applyBox,boxFor,byArea,byDimension,dragCorner,place,atPause } from './placement.js'
 
@@ -58,7 +58,7 @@ export class PauseEditor {
       v.style.objectFit=t.fit
       v.style.objectPosition=t.fit==='cover'?100*t.x+'% '+100*t.y+'%':'50% 50%'
       v.style.filter=k==='top'?'contrast('+(100+this.app.state.contrast)+'%)':'none'
-      v.loop=k==='bottom' && this.app.state.loop && !this.app.queue.multi
+      v.loop=false
       const url=this.app.player.video[k].getAttribute('src')
       if (url) {
         v.onloadedmetadata=()=>this.sync(true)
@@ -151,16 +151,17 @@ export class PauseEditor {
   }
   sync(seekMain=false) {
     if (!this.dialog.open) return
-    const {top,bottom}=this.background, state=this.app.state, b=this.draft
+    const {top,bottom}=this.background, b=this.draft
     if (top.readyState && seekMain) {
       const frame=1/(this.app.media.top?.fps||30)
       top.currentTime=Math.min(this.clip.start+b.at,Math.max(this.clip.start,this.clip.end-frame))
     }
     const m=this.app.media.bottom
-    if (!m || !this.app.queue.items.length) return
     const elapsed=b.at+(b.pauseBottom?0:this.video.currentTime)
-    const t=sourceTime(elapsed,0,state.offset,m.duration,state.loop)
-    const {item,local:target}=locate(this.app.queue.items,t)
+    const choice=m && bottomAt(this.app.queue.items,{...this.clip,banner:b},elapsed)
+    bottom.hidden=!choice
+    if (!choice) { bottom.pause(); return }
+    const {item,local:target,ended}=choice
     if (bottom.getAttribute('src')!==item.url) {
       bottom.src=item.url
       bottom.load()
@@ -169,7 +170,7 @@ export class PauseEditor {
     if (!bottom.readyState) return
     if ((seekMain||this.video.paused||!bottom.seeking&&Math.abs(bottom.currentTime-target)>.1) &&
         Math.abs(bottom.currentTime-target)>.002) bottom.currentTime=Math.min(target,item.duration-.001)
-    if (b.pauseBottom||this.video.paused||(!state.loop&&t>=m.duration-.002)) bottom.pause()
+    if (b.pauseBottom||this.video.paused||ended) bottom.pause()
     else if (bottom.paused) bottom.play().catch(()=>{})
   }
   updateAt() {

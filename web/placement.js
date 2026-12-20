@@ -1,4 +1,5 @@
 import { clamp } from './core.js'
+import { visibleLower } from './lower.js'
 
 // Area is a fraction of the output, not of either video pane. The anchor
 // describes the fraction of the remaining space to the left and above.
@@ -90,13 +91,10 @@ export function clipLength(clip) {
   return clip.end-clip.start+(clip.banner?.duration||0)
 }
 
-export function bottomClock(clip,t) {
-  const b=clip.banner
-  return b && !b.pauseBottom && t>atPause(clip) ? t+b.duration : t
-}
-
 export function forExport(clip,dims) {
-  if (!clip.banner) return clip
+  const {savedLower:_savedLower,...out}=clip
+  out.lower=visibleLower(clip)
+  if (!clip.banner) return out
   const {id,at,volume,pauseBottom}=clip.banner
-  return {...clip,banner:{id,at,volume,pauseBottom,box:boxFor(clip.banner,dims)}}
+  return {...out,banner:{id,at,volume,pauseBottom,box:boxFor(clip.banner,dims)}}
 }

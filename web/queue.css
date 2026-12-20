@@ -1,15 +1,18 @@
-#queueAdd {background:#292537;border-color:#49405e;color:#cebdff}
-#queueAdd:hover:not(:disabled) {background:#39314b}
+#queueAdd {background:#213835;border-color:#325750;color:#a0e9dc}
+#queueAdd:hover:not(:disabled) {background:#2b4c46}
 #queueAdd .icon {color:inherit}
 #queueBox {margin:9px 0 11px}
 .queue-info {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--weak);font-variant-numeric:tabular-nums;margin:0 0 6px}
 #queueNow {color:var(--mint)}
 #queueList {display:grid;gap:3px;max-height:133px;overflow:auto;scrollbar-width:thin}
-.queue-row {display:flex;gap:1px;align-items:center;min-width:0;background:#222229;border-radius:8px;padding:3px 4px 3px 6px;border:1px solid transparent}
+.queue-row {display:flex;gap:1px;align-items:center;min-width:0;background:#222229;border-radius:8px;padding:3px 4px;border:1px solid transparent}
 .queue-row.current {background:#1d302f;border-color:#345651}
 .queue-row button {width:23px;height:29px;flex-shrink:0;gap:5px;border-radius:5px;color:#c1c1cf}
 .queue-row button:disabled {opacity:.25}
 .queue-row .queue-file {flex:1;justify-content:flex-start;min-width:0;width:auto;color:#f0f0f4;overflow:hidden;padding-right:2px}
+.queue-row .queue-file:enabled {cursor:grab}
+.queue-row .queue-file:enabled:active {cursor:grabbing}
+.queue-row .queue-insert {color:var(--mint)}
 .queue-row .queue-number {flex-shrink:0;font:600 11px/19px Golos,sans-serif;min-width:19px;border-radius:5px;color:#c5c6cf;background:#393941}
 .queue-row.current .queue-number {background:#345854;color:#9eebd8}
 .queue-row .queue-name {font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:510}

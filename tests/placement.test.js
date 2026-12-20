@@ -1,5 +1,6 @@
 import { dimensions } from '../web/core.js'
-import { boxFor,byArea,byDimension,dragCorner,place,clipLength,atPause,bottomClock,forExport } from '../web/placement.js'
+import { boxFor,byArea,byDimension,dragCorner,place,clipLength,atPause,forExport } from '../web/placement.js'
+import { lowerTime } from '../web/lower.js'
 
 function eq(actual,expected) {
   if (JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error(JSON.stringify({expected,actual}))
@@ -59,15 +60,15 @@ Deno.test('The time ruler stays in source time while the exported clip includes 
   const clip={start:3,end:10,number:1,banner:{...placement(),id:'demo-banner',at:3,duration:6.5,pauseBottom:false,volume:75}}
   eq(clipLength(clip),13.5)
   eq(atPause(clip),6)
-  eq(bottomClock(clip,5),5)
-  eq(bottomClock(clip,6.1),12.6)
+  eq(lowerTime(clip,5,false,false),2)
+  eq(lowerTime(clip,6.1,false,true),9.6)
   clip.banner.pauseBottom=true
-  eq(bottomClock(clip,6.1),6.1)
+  eq(lowerTime(clip,6.1,false,true),6.1-3)
   const out=forExport(clip,dimensions(720,'9:16',50))
   eq(out.banner,{id:'demo-banner',at:3,volume:75,pauseBottom:true,box:{x:40,y:460,width:640,height:360}})
   eq(clip.banner.area,.25)
   delete clip.banner
   eq(clipLength(clip),7)
-  eq(bottomClock(clip,6.1),6.1)
-  eq(forExport(clip,null),clip)
+  eq(lowerTime(clip,6.1,false,true),6.1-3)
+  eq(forExport(clip,null),{...clip,lower:[]})
 })

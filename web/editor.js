@@ -6,6 +6,8 @@ import { Dialogs } from './dialogs.js'
 import { PauseEditor } from './pause.js'
 import { CaptionEditor } from './captions.js'
 import { BottomQueue } from './queue.js'
+import { LowerEditor } from './lower-editor.js'
+import { onePass, restoreLower } from './lower.js'
 import { clipLength } from './placement.js'
 
 const storageName = 'clipstudio.project.v1'
@@ -21,6 +23,7 @@ class Studio {
     this.player = new Player(this)
     this.timeline = new Timeline(this)
     this.dialogs = new Dialogs(this)
+    this.lower = new LowerEditor(this)
     this.pauseEditor = new PauseEditor(this)
     this.captions = new CaptionEditor(this)
     this.listObserver = new ResizeObserver(() => this.revealClip())
@@ -112,6 +115,7 @@ class Studio {
       this.state.active = 0
       this.state.clips = []
     }
+    restoreLower(this.state,this.queue.items)
     this.busy = false
     this.refresh()
     if (warnings.length) toast(warnings.join(' '),6500)
@@ -171,9 +175,11 @@ class Studio {
       if (key === 'top') {
         this.state.captions = null
         const start = m && initialTime>0 && initialTime<=m.duration-.1 ? initialTime : 0
-        this.state.clips = m ? [{start,end:Math.min(start+30,m.duration)}] : []
+        const end=m?Math.min(start+30,m.duration):start
+        const lower=this.clip?.lower ?? onePass(this.queue.items,0,end-start)
+        this.state.clips = m ? [{start,end,lower}] : []
         this.state.active = 0
-      } else this.state.offset = 0
+      }
       this.refresh(key==='top')
     } catch (e) { toast(e.message,5500) }
     finally {
@@ -199,11 +205,11 @@ class Studio {
   }
   async swap() {
     if (!this.media.top || !this.media.bottom || this.busy) return
-    const ok = await this.dialogs.confirm('Поменять видео местами?', (this.queue.multi?'Наверх перейдёт первое видео из очереди, остальные будут убраны из проекта. ':'')+'Границы фрагментов, баннеры и текст сбросятся.', 'Поменять')
+    const ok = await this.dialogs.confirm('Поменять видео местами?', (this.queue.multi?'Наверх перейдёт первый нижний файл, остальные будут убраны из проекта. ':'')+'Границы фрагментов, расстановка роликов, баннеры и текст сбросятся.', 'Поменять')
     if (!ok) return
     this.checkpoint()
     const s = this.state
-    await this.restore({...s,top:track(s.bottom.id,100),bottom:track(s.top.id,0),offset:0,active:0,captions:null,
+    await this.restore({...s,top:track(s.bottom.id,100),bottom:track(s.top.id,0),active:0,captions:null,
       clips:[{start:0,end:Math.min(30,this.queue.items[0].duration)}]})
   }
   refresh(reset = true) {
@@ -220,8 +226,8 @@ class Studio {
       node.querySelector('.source-actions span').textContent = m ? (key==='top'?'Заменить':'Заменить видео') : (key==='top'?'Файл':'Выбрать файл')
       node.querySelector('.source-actions .icon').outerHTML = icon(m?'swap':'folder')
     }
-    $('swap').disabled = $('export').disabled = !this.duration || !this.media.bottom
-    this.queue.render()
+    $('swap').disabled = !this.duration || !this.media.bottom
+    $('export').disabled = !this.duration
     for (const k of ['play','prev','next','start','end','current','setIn','setOut','splitClips','zoom','zoomIn','zoomOut','fitSelection']) $(k).disabled = !this.duration
     $('duration').textContent = time(this.duration)
     this.settings()
@@ -232,9 +238,6 @@ class Studio {
     $('ratioText').textContent = s.ratio
     const dims = s.ratio.split(':').map(Number)
     document.querySelector('.ratio-icon').style.width = Math.round(dims[0]/dims[1]*16)+'px'
-    $('loop').checked = s.loop
-    setTime($('offset'),s.offset)
-    $('loop').disabled = $('offset').disabled = !this.media.bottom
     $('split').value = s.split
     $('splitValue').textContent = s.split+' / '+(100-s.split)
     $('contrast').value = s.contrast
@@ -264,10 +267,12 @@ class Studio {
   select(index,reset = false) {
     this.player.pause()
     this.state.active = clamp(index,0,Math.max(0,this.state.clips.length-1))
+    this.lower.sync()
     this.player.loadInsert()
     this.captions.buttons()
     this.renderClips()
     this.player.seek(this.clip?.start || 0)
+    this.player.layout()
     if (reset) this.timeline.reset()
     else if (this.clip && this.timeline.atZoom) this.timeline.fit()
     else this.timeline.draw()
@@ -320,6 +325,7 @@ class Studio {
     list.replaceChildren(rows)
   }
   rowInfo(row,clip) {
+    row.classList.toggle('has-lower',!!clip.lower?.length)
     const length = clipLength(clip)
     const precise = clip.end-clip.start<1 && clip.end<3600
     row.querySelector('.clip-content').title = clip.banner ? 'С баннером '+clip.banner.name+' · '+time(length) : ''
@@ -336,7 +342,7 @@ class Studio {
     if (pos>=end+.02 && pos < this.duration-.1 || pos<start-.02) at = round(pos)
     if (at>this.duration-.1) at = pos>start && pos<this.duration-.1 ? round(pos) : 0
     const length = Math.max(.1,Math.min(end-start,this.duration-at))
-    this.state.clips.push({start:at,end:Math.min(this.duration,at+length)})
+    this.state.clips.push({start:at,end:Math.min(this.duration,at+length),lower:[]})
     this.select(this.state.clips.length-1)
   }
   jump(t) {
@@ -370,8 +376,7 @@ class Studio {
   editTime(key) {
     const node = $(key)
     const t = seconds(node.value)
-    const offset = key==='offset'
-    const old = key==='current' ? this.player.pos : offset ? this.state.offset : this.clip?.[key]
+    const old = key==='current' ? this.player.pos : this.clip?.[key]
     if (old===undefined) return
     if (!Number.isFinite(t)) {
       setTime(node,old)
@@ -380,15 +385,8 @@ class Studio {
     if (t===round(old)) return setTime(node,old)
     if (key==='current') return this.jump(t)
     this.checkpoint()
-    if (offset) {
-      this.state.offset = clamp(t,0,Math.max(0,Math.floor(((this.media.bottom?.duration||0)-.01)*100)/100))
-      this.player.seek(this.clip?.start||0)
-      this.timeline.drawStrips()
-      setTime(node,this.state.offset)
-    } else {
-      this.markAt(key,t)
-      this.timeline.ensure(this.player.pos)
-    }
+    this.markAt(key,t)
+    this.timeline.ensure(this.player.pos)
     this.save()
   }
   mark(key) {
@@ -420,7 +418,7 @@ class Studio {
     for (const button of all('[data-remove]')) button.onclick = () => this.replace(button.dataset.remove,null)
     $('swap').onclick = () => this.swap()
     const clear = () => all('.drop-active').forEach(el => el.classList.remove('drop-active'))
-    const zone = e => e.target.closest('[data-source],[data-pane]')
+    const zone = e => e.target.closest('[data-source],[data-pane],#lowerLane')
     window.addEventListener('dragover', e => {
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
@@ -435,7 +433,10 @@ class Studio {
       clear()
       const el = zone(e), file = e.dataTransfer.files[0]
       if (!el || !file || this.busy || this.dialogs.active) return
-      const key = el.dataset.source || el.dataset.pane
+      const onLane=el.id==='lowerLane'
+      const key = onLane?'bottom':el.dataset.source || el.dataset.pane
+      const onPreview=el.dataset.pane==='bottom' && this.clip
+      const at=onLane?round(this.lower.timeAt(e.clientX)):onPreview?this.lower.cursor:null
       this.player.pause()
       const inputs=key==='bottom'?[...e.dataTransfer.files]:[file]
       if (inputs.reduce((sum,f)=>sum+f.size,0)>256*1024*1024) {
@@ -443,7 +444,7 @@ class Studio {
           'При перетаскивании видео копируется в data\\imports. Для открытия без копии можно указать путь к файлу.', 'Копировать')
         if (!ok) return
       }
-      if (key==='bottom') return this.queue.add(inputs,this.queue.canAppend)
+      if (key==='bottom') return this.queue.add(inputs,at!==null || this.queue.canAppend,at)
       const media = await this.dialogs.drop(file)
       if (media) await this.replace(key,media)
     })
@@ -452,7 +453,7 @@ class Studio {
     $('reset').onclick = () => {
       this.checkpoint()
       const s = this.state
-      Object.assign(s,{split:45,contrast:0,ratio:'9:16',offset:0,loop:true,top:track(s.top.id,100), bottom:{...track(s.bottom.id,0),more:s.bottom.more}})
+      Object.assign(s,{split:45,contrast:0,ratio:'9:16',top:track(s.top.id,100), bottom:{...track(s.bottom.id,0),more:s.bottom.more}})
       this.settings()
       this.player.syncBottom(true)
       this.timeline.drawStrips()
@@ -489,14 +490,6 @@ class Studio {
       this.settings()
       this.save()
     }
-    $('loop').onchange = e => {
-      this.checkpoint()
-      this.state.loop = e.target.checked
-      this.settings()
-      this.player.syncBottom(true)
-      this.timeline.drawStrips()
-      this.save()
-    }
   }
 
   bind() {
@@ -505,12 +498,12 @@ class Studio {
     $('addClip').onclick = () => this.addClip()
     $('setIn').onclick = () => this.mark('start')
     $('setOut').onclick = () => this.mark('end')
-    for (const key of ['start','end','offset','current']) {
+    for (const key of ['start','end','current']) {
       const field = $(key)
       field.onfocus = () => {this.player.pause();field.select()}
       field.onblur = () => this.editTime(key)
       field.onkeydown = e => {
-        if (e.key==='Escape') field.value = time(key==='current'?this.player.pos:key==='offset'?this.state.offset:this.clip?.[key])
+        if (e.key==='Escape') field.value = time(key==='current'?this.player.pos:this.clip?.[key])
         if (e.key==='Enter'||e.key==='Escape') field.blur()
       }
     }
@@ -537,8 +530,19 @@ class Studio {
     }
     document.addEventListener('keydown', e => {
       if (document.querySelector('dialog[open]') || this.busy || e.altKey || e.target.matches('input:not([type=range]),select,textarea')) return
+      if (this.lower.drag) {
+        if (e.key==='Escape') this.lower.finish(true)
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         if (e.code==='KeyZ') { e.preventDefault();this.undo() }
+        if (e.code==='KeyD' && this.clip) {e.preventDefault();this.lower.duplicate()}
+        return
+      }
+      if (this.clip && ['Delete','KeyS'].includes(e.code)) {
+        e.preventDefault()
+        if (e.code==='Delete') this.lower.remove()
+        else this.lower.split()
         return
       }
       if (e.target.type==='range' && e.code.startsWith('Arrow')) return

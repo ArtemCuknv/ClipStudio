@@ -59,21 +59,13 @@ export function dimensions(width, ratio, split) {
   return { width, height, boundary: Math.round(height * split / 200) * 2 }
 }
 
-export function sourceTime(t, start, offset, duration, loop) {
-  if (!duration) return 0
-  const raw = Math.max(0, t - start) + offset
-  if (!loop) return Math.min(raw,duration)
-  const wrapped=raw%duration
-  return duration-wrapped<.000001?0:wrapped
-}
-
 export function makeClips(duration, step) {
   const clips = []
   if (!Number.isFinite(step) || step < 1 || duration <= 0) return clips
   for (let start = 0; start < duration && clips.length <= 500; start += step) {
     let end = Math.min(duration, start + step)
     if (duration - end < .1) end = duration
-    clips.push({ start, end })
+    clips.push({ start, end, lower:[] })
     if (end === duration) break
   }
   return clips
@@ -94,7 +86,7 @@ export function youtubeTime(value) {
 export const track = (id, volume) => ({ id, volume, fit:'cover', x:.5, y:.5 })
 export const defaults = () => ({
   title:'Новый проект', top:track('demo-main', 100), bottom:track('demo-balls', 0),
-  ratio:'9:16', split:45, contrast:8, loop:true, offset:0,
+  ratio:'9:16', split:45, contrast:8,
   width:1080, fps:30, clips:[{start:3, end:18}], active:0
 })
 

@@ -12,6 +12,9 @@ namespace ClipStudio
         public double end { get; set; }
         public int number { get; set; }
         public Banner banner { get; set; }
+        // Missing in legacy requests. An explicit empty track always stays blank.
+        public LowerClip[] lower { get; set; }
+        internal LowerClip[] Pieces;
         public TextLayer[] texts { get; set; }
         public double Length { get { return banner == null ? end - start : banner.Total; } }
     }
@@ -25,11 +28,11 @@ namespace ClipStudio
         public double y { get; set; }
         public int volume { get; set; }
         public Media Source;
-        public void Validate(Library library)
+        public void Validate(Library library, bool allowEmpty=false)
         {
             if (fit != "cover" && fit != "contain" || !(x >= 0 && x <= 1 && y >= 0 && y <= 1) || volume < 0 || volume > 100)
                 throw new UserError("Проверьте параметры кадрирования и звука.");
-            Source = library.Get(id);
+            Source = allowEmpty && String.IsNullOrEmpty(id) ? null : library.Get(id);
         }
     }
 
@@ -41,7 +44,6 @@ namespace ClipStudio
         public string ratio { get; set; }
         public int split { get; set; }
         public int contrast { get; set; }
-        public bool loop { get; set; }
         public double offset { get; set; }
         public int width { get; set; }
         public int fps { get; set; }
@@ -54,24 +56,38 @@ namespace ClipStudio
         public void Validate(Library library)
         {
             if (top == null || bottom == null) throw new UserError("Выберите оба видео.");
-            top.Validate(library); bottom.Validate(library);
-            lowerSources = (new[] {bottom.Source}).Concat((bottom.more ?? new string[0]).Select(library.Get)).ToArray();
+            top.Validate(library);
+            bottom.Validate(library,true);
+            var lowerSources = new[] {bottom.Source}.Where(m=>m!=null)
+                .Concat((bottom.more ?? new string[0]).Select(library.Get)).ToArray();
             if ((width != 1080 && width != 720 && width != 540) || (fps != 30 && fps != 60))
                 throw new UserError("Недопустимый формат экспорта.");
             if (ratio == "9:16") height = width * 16 / 9;
             else if (ratio == "4:5") height = Even(width * 1.25);
             else if (ratio == "1:1") height = width;
             else throw new UserError("Неизвестные пропорции кадра.");
-            if (split < 25 || split > 75 || contrast < -50 || contrast > 50 || !(offset >= 0 && offset < lowerSources.Sum(m=>m.duration)))
-                throw new UserError("Проверьте разделение кадра, контраст и сдвиг нижнего видео.");
+            if (split < 25 || split > 75 || contrast < -50 || contrast > 50)
+                throw new UserError("Проверьте разделение кадра и контраст.");
             boundary = Even(height * split / 100.0);
             if (captions != null) captions.Validate(top.Source.duration,width);
             if (clips == null || clips.Length == 0 || clips.Length > 500) throw new UserError("Выберите фрагменты для рендера.");
+            var available = lowerSources.GroupBy(m=>m.id).ToDictionary(group=>group.Key,group=>group.First());
+            double legacyOffset=offset;
             foreach (var clip in clips)
             {
                 if (clip == null || !(clip.start >= 0 && clip.end - clip.start >= .09 && clip.end <= top.Source.duration + .011) ||
                     clip.number < 1 || clip.number > 9999) throw new UserError("Границы фрагмента выходят за пределы видео.");
                 if (clip.banner != null) clip.banner.Validate(library, clip.end - clip.start, fps, width, height);
+                clip.Pieces=clip.lower;
+                if (clip.Pieces==null)
+                {
+                    if (!(legacyOffset>=0) || Double.IsInfinity(legacyOffset))
+                        throw new UserError("Проверьте начало нижнего видео.");
+                    double length=LowerClip.Length(clip);
+                    clip.Pieces=LowerClip.FromFiles(lowerSources,legacyOffset,length);
+                    legacyOffset+=length;
+                }
+                LowerClip.Validate(clip, available);
                 if (clip.texts!=null)
                 {
                     if (clip.texts.Length>500 || clip.texts.Any(t=>t==null)) throw new UserError("Проверьте список надписей.");
@@ -108,63 +124,17 @@ namespace ClipStudio
             return input + String.Join(",", filters) + (label ?? ("[v" + i + "]"));
         }
 
-        private void Input(List<string> args, Track track, double start, double duration, bool repeat)
-        {
-            args.AddRange(new[] { "-protocol_whitelist", "file,pipe" });
-            if (repeat) args.AddRange(new[] { "-stream_loop", "-1" });
-            else args.AddRange(new[] { "-ss", N(start), "-t", N(duration + .25) });
-            args.AddRange(new[] { "-i", track.Source.file });
-        }
-
-        // Seeking a repeated input with -ss shifts the timestamps on every pass.
-        // Decode the requested tail once, then start a separate input at zero.
-        private string Repeated(List<string> filters, bool audio, bool hasTail, double length)
-        {
-            var m = bottom.Source;
-            string kind = audio ? "a" : "v";
-            string stream = ":" + (audio ? m.audioStream : m.videoStream) + "]";
-            string full = (hasTail ? "[2" : "[1") + stream;
-            // Count decoded samples/frames to avoid accumulating AAC encoder priming
-            // gaps on each pass. Retain the timestamps for variable-rate video.
-            string clock = audio ? "asetpts=N/SR/TB" :
-                (m.constantRate ? "setpts=N/(" + N(m.fps) + "*TB)" : "setpts=PTS-STARTPTS");
-            string rest = "[" + kind + "rest]";
-            filters.Add(full + clock + "," + (audio ? "atrim" : "trim") + "=duration=" + N(length) + rest);
-            if (!hasTail) return rest;
-            string tail = "[" + kind + "tail]", joined = "[" + kind + "joined]";
-            string duration = N(m.duration - offset);
-            string trim = audio ? "asetpts=PTS-STARTPTS,apad=whole_dur=" + duration + ",atrim=duration=" :
-                "setpts=PTS-STARTPTS,trim=duration=";
-            filters.Add("[1" + stream + trim + duration + tail);
-            filters.Add(tail + rest + "concat=n=2:" + (audio ? "v=0:a=1" : "v=1:a=0") + joined);
-            return joined;
-        }
-
         private List<string> Command(Segment clip, string target, string subtitles, Job job, double progress, double span, out double prepared)
         {
             var banner = clip.banner;
             double length = banner == null ? clip.Length : banner.Main;
             double lowerLength = banner != null && !banner.pauseBottom ? clip.Length : length;
-            var args = new List<string>();
-            Input(args, top, clip.start, length, false);
-            bool multi = lowerSources.Length > 1;
-            bool repeat = !multi && loop && lowerLength + offset > bottom.Source.duration + .00001;
-            bool tail = repeat && offset > 0;
-            prepared=0;
-            int bannerIndex;
+            var args = new List<string> { "-protocol_whitelist", "file,pipe", "-ss", N(clip.start),
+                "-t", N(length+.25), "-i", top.Source.file };
             var filters = new List<string>();
             filters.Add(Picture("[0:" + top.Source.videoStream + "]", 0, top, boundary, length));
-            bool sequenceAudio = multi && bottom.volume > 0 && lowerSources.Any(m=>m.audioStream>=0);
-            if (multi)
-                bannerIndex=Sequence(args,filters,lowerLength,sequenceAudio,job,progress,span,out prepared);
-            else
-            {
-                if (!repeat || tail) Input(args, bottom, offset, lowerLength, false);
-                if (repeat) Input(args, bottom, 0, lowerLength, true);
-                bannerIndex = tail ? 3 : 2;
-                string lower = repeat ? Repeated(filters, false, tail, lowerLength) : "[1:" + bottom.Source.videoStream + "]";
-                filters.Add(Picture(lower, 1, bottom, height - boundary, lowerLength));
-            }
+            bool sequenceAudio = bottom.volume>0 && clip.Pieces.Any(p=>p.Source.audioStream>=0);
+            int bannerIndex=Sequence(args,filters,clip.Pieces,lowerLength,sequenceAudio,job,progress,span,out prepared);
             if (banner != null) args.AddRange(new[] { "-protocol_whitelist", "file,pipe", "-i", banner.Source.file });
             if (banner != null) banner.Video(filters, bannerIndex);
             else filters.Add("[v0][v1]vstack=inputs=2:shortest=1[out]");
@@ -173,10 +143,10 @@ namespace ClipStudio
             for (int i = 0; i < tracks.Length; i++)
             {
                 var t = tracks[i];
-                if (t.volume <= 0 || (i==1 && multi ? !sequenceAudio : t.Source.audioStream < 0)) continue;
+                if (t.volume <= 0 || (i==1 ? !sequenceAudio : t.Source.audioStream < 0)) continue;
                 string tag = "[a" + i + "]";
                 double soundLength = i == 0 ? length : lowerLength;
-                string stream = i==1 && multi ? "[queueSound]" : repeat && i == 1 ? Repeated(filters, true, tail, soundLength) : "[" + i + ":" + t.Source.audioStream + "]";
+                string stream = i==1 ? "[lowerSound]" : "[0:" + t.Source.audioStream + "]";
                 filters.Add(stream + "aresample=48000:async=1:first_pts=0," +
                     "aformat=sample_fmts=fltp:channel_layouts=stereo,volume=" + N(t.volume / 100.0) +
                     ",apad,atrim=end_sample=" + (long)Math.Round(soundLength * 48000) + tag);

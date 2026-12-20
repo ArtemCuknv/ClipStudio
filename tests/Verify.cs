@@ -116,10 +116,12 @@ namespace ClipStudio
                     title = "Рендер: тест", width = 540, ratio = "9:16", fps = 30,
                     top = new Track { id=top.id, x=.7, y=.5, fit="cover", volume=75 },
                     bottom = new Track { id=bottom.id, x=.5, y=.5, fit="contain" },
-                    offset=9.6, split=45, loop=true, contrast=9,
+                    offset=9.6, split=45, contrast=9,
                     clips = new[] { new Segment { start=3.1, end=4.5, number=1 }, new Segment { start=21, end=22, number=2 } }
                 };
                 render.Validate(library);
+                Check(render.clips[0].Pieces.Length==1 && Math.Abs(render.clips[0].Pieces[0].duration-.4)<.001 &&
+                    render.clips[1].Pieces.Length==0,"A legacy batch consumes the remaining source only once");
                 var job = new Job("render");
                 job.Start(render.Execute);
                 Wait(job);
@@ -133,6 +135,7 @@ namespace ClipStudio
                 Reject(()=>render.Validate(library), "Out of bounds trim rejected");
                 BannerChecks.Run(library);
                 OverlayChecks.Run(library,top,bottom);
+                ManualChecks.Run(library);
                 return 0;
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }

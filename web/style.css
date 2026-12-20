@@ -19,7 +19,7 @@
   --row: clamp(36px, 5vh, 56px);
   --ruler: 31px;
   --tools: 65px;
-  --timeline: calc(var(--tools) + var(--ruler) + 2 * var(--row) + 32px);
+  --timeline: calc(var(--tools) + var(--ruler) + 2 * var(--row) + 32px + var(--lower-tools, 0px));
   --num: Golos, 'Segoe UI', sans-serif;
   font: 14px/1.36 Golos, 'Segoe UI', Arial, sans-serif;
   font-synthesis: none;
@@ -217,22 +217,19 @@ input[type=range]::-moz-range-track {height:4px;border-radius:4px;background:var
 input[type=range]::-moz-range-progress {background:var(--thumb);height:4px}
 input[type=range]::-moz-range-thumb {background:var(--thumb);width:13px;height:13px;border:none;border-radius:50%}
 .control-line input {margin-left:auto}
-.looping {cursor:pointer}
 input[role=switch] { appearance:none; position:relative; border-radius:20px; width:35px; height:20px; background:#40404a; transition:.2s; margin:0 0 0 auto }
 input[role=switch]:before { content:''; position:absolute; width:14px; height:14px; left:3px; top:3px; background:#e2e2eb; border-radius:50%; transition:transform .18s }
 input[role=switch]:checked {background:var(--accent)}
 input[role=switch]:checked:before {background:#211638; transform:translateX(15px)}
 .time,.current-time,.time-pair { font:520 13px/1.2 var(--num); letter-spacing:.035em; font-variant-numeric:tabular-nums; color:var(--fg) }
 .time {text-align:center; width:72px; height:30px}
-#offset {background:var(--input); border-radius:6px; width:86px}
-.time.long,#offset.long{width:93px}
+.time.long{width:93px}
 .timeline { grid-area:timeline; background:#18181d; border-top:1px solid #32323a; padding:0 var(--pad) }
 .timeline-tools {display:grid;grid-template-columns:1fr auto 1fr;height:var(--tools);align-items:center;}
 .trim-times,.transport,.zoom-tools,.current-time {display:flex;align-items:center}
 .trim-times {gap:10px;justify-content:flex-start;color:var(--muted)}
 .time-pair {border:1px solid #35353f;border-radius:8px;background:#232329; padding:0 3px; overflow:hidden}
 .time-pair:focus-within,.time:focus-visible {outline:none; border-color:var(--accent)}
-#offset:focus-visible {outline:1px solid var(--accent)}
 .time-pair button {color:#bebdcb;height:31px;width:28px;border-radius:5px}
 .time-pair button:hover:not(:disabled) {background:#383146;color:var(--accent)}
 .time-pair .time {font-size:13px}

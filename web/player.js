@@ -1,7 +1,8 @@
-import { $, all, clamp, setTime, time, sourceTime, dimensions, paint, toast, rangeFill } from './core.js'
+import { $, all, clamp, setTime, time, dimensions, paint, toast, rangeFill } from './core.js'
 import { applyBox, boxFor, atPause } from './placement.js'
 import { icon } from './icons.js'
-import { locate } from './queue.js'
+import { bottomAt } from './queue.js'
+import { lowerTime } from './lower.js'
 
 export class Player {
   constructor(editor) {
@@ -27,14 +28,13 @@ export class Player {
       toast('Не удалось открыть баннер. Нажмите «Баннер», чтобы заменить файл.',5500)
     })
     for (const v of [this.video.bottom,$('bottomStandby')]) {
+      v.loop=false
       v.addEventListener('loadedmetadata',()=>{
-        if (v===this.video.bottom && this.app.queue.multi) this.syncBottom(true)
+        if (v===this.video.bottom) this.syncBottom(true)
+        else if (v!==this.video.bottom && v.standbyOffset>0) v.currentTime=v.standbyOffset
       })
       v.addEventListener('canplay',()=>{
-        if (v===this.video.bottom && this.playing && v.paused && this.app.queue.multi) this.syncBottom()
-      })
-      v.addEventListener('ended',()=>{
-        if (this.playing && v===this.video.bottom && !this.app.queue.multi && this.state.loop) this.syncBottom(true)
+        if (v===this.video.bottom && this.playing && v.paused) this.syncBottom()
       })
     }
     this.video.top.addEventListener('error', () => this.pause())
@@ -113,6 +113,9 @@ export class Player {
   get state() { return this.app.state }
   get clip() { return this.app.clip }
   get duration() { return this.app.duration }
+  get lowerTime() {
+    return this.clip ? lowerTime(this.clip,this.pos,this.inPause,this.passed,this.insert.currentTime) : 0
+  }
   layout() {
     const {ratio,split,contrast,width} = this.state
     const dims = dimensions(width,ratio,split)
@@ -138,7 +141,6 @@ export class Player {
       el.volume = t.volume / 100
       el.muted = !t.volume || this.inPause
     }
-    this.video.bottom.loop = this.state.loop && !this.app.queue.multi
     if (this.inPause && this.clip?.banner) applyBox(this.clip.banner,dims,this.insert)
     this.app.captions?.paint()
   }
@@ -153,7 +155,7 @@ export class Player {
     ctx.filter = 'contrast(' + (100 + this.state.contrast) + '%)'
     paint(ctx,this.video.top,0,0,dims.width,dims.boundary,this.state.top)
     ctx.filter = 'none'
-    paint(ctx,this.video.bottom,0,dims.boundary,dims.width,dims.height - dims.boundary,this.state.bottom)
+    if (!this.video.bottom.hidden) paint(ctx,this.video.bottom,0,dims.boundary,dims.width,dims.height - dims.boundary,this.state.bottom)
     if (this.inPause&&this.insert.readyState>=2) {
       const box=boxFor(this.clip.banner,dims)
       ctx.drawImage(this.insert,box.x,box.y,box.width,box.height)
@@ -166,7 +168,7 @@ export class Player {
     spare.removeAttribute('src')
     spare.load()
   }
-  useBottom(item) {
+  useBottom(item,next,nextOffset=0) {
     const queue=this.app.queue
     let active=this.video.bottom, spare=$('bottomStandby')
     if (active.getAttribute('src')!==item.url) {
@@ -187,39 +189,45 @@ export class Player {
         active.load()
       }
     }
-    active.loop=false
     queue.mark(item.index)
-    const next=queue.items[item.index+1] || (this.state.loop?queue.items[0]:null)
-    if (!next) this.clearStandby()
+    spare.standbyOffset=nextOffset
+    if (!next || next.url===item.url) this.clearStandby()
     else if (spare.getAttribute('src')!==next.url) {
       spare.muted=true
-      spare.loop=false
       spare.src=next.url
       spare.load()
-    } else if (spare.readyState>0 && spare.currentTime>.001 && !spare.seeking) spare.currentTime=0
+    } else if (spare.readyState>0 && Math.abs(spare.currentTime-nextOffset)>.001 && !spare.seeking) spare.currentTime=nextOffset
     return active
   }
   syncBottom(force = false) {
     const m = this.app.media.bottom, queue=this.app.queue
-    if (!m || !this.clip || queue.changing || !queue.items.length) return
-    const b=this.clip.banner
-    const delta=!b||b.pauseBottom?0:this.inPause?this.insert.currentTime:this.passed?b.duration:0
-    const target = sourceTime(this.pos+delta,this.clip.start,this.state.offset,m.duration,this.state.loop)
-    const {item,local:wanted}=locate(queue.items,target)
-    const video=queue.multi?this.useBottom(item):this.video.bottom
+    if (queue.changing) return
+    const b=this.clip?.banner
+    const choice=m && bottomAt(queue.items,this.clip,this.lowerTime)
+    if (!choice) {
+      this.video.bottom.pause()
+      this.video.bottom.hidden=true
+      this.bottomPiece=null
+      queue.mark(-1)
+      return
+    }
+    const {item,local:wanted,piece,next,nextOffset,ended}=choice
+    const video=this.useBottom(item,next,nextOffset)
+    video.hidden=false
+    force=force || piece!==this.bottomPiece
+    this.bottomPiece=piece
     if (video.readyState===0) return
-    const end = !this.state.loop && target >= m.duration - .001
     if ((force || (!video.seeking && Math.abs(video.currentTime - wanted) > .115)) && Math.abs(video.currentTime - wanted) > .003) {
       video.currentTime = Math.min(wanted, item.duration - .002)
     }
-    if (!this.playing || end || this.pos < this.clip.start || this.inPause&&b?.pauseBottom) video.pause()
+    if (!this.playing || ended || this.pos < this.clip.start || this.inPause&&b?.pauseBottom) video.pause()
     else if (video.paused && !video.ended && this.clock.readyState >= 2 && !this.clock.paused) video.play().catch(() => {})
   }
-  seek(n) {
+  seek(n,passed=false) {
     this.pause()
     if (this.inPause) this.showInsert(false)
     this.pos = clamp(n || 0,0,this.duration || 0)
-    this.passed = !!this.clip?.banner && this.pos > atPause(this.clip)+.0001
+    this.passed = !!this.clip?.banner && (passed || this.pos > atPause(this.clip)+.0001)
     if (this.duration && this.video.top.readyState > 0) this.video.top.currentTime = this.pos
     this.syncBottom(true)
     this.indicator()
@@ -305,7 +313,7 @@ export class Player {
         if (token === this.session && this.playing) this.raf = requestAnimationFrame(step)
       }
       step()
-    } catch (e) {
+    } catch {
       if (this.session !== token) return
       this.pause()
       toast(this.inPause?'Не удалось воспроизвести баннер. Выберите другой файл или пропустите вставку.':

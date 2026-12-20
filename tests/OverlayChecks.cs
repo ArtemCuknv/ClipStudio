@@ -18,7 +18,7 @@ namespace ClipStudio
                 "-an","-c:v","libx264","-pix_fmt","yuv420p",file);
             return lib.Register(file,null);
         }
-        private static string RenderFile(Library lib, Render render)
+        internal static string RenderFile(Library lib, Render render)
         {
             render.Validate(lib);
             var job = new Job("render");
@@ -60,7 +60,7 @@ namespace ClipStudio
             var cap=new CaptionLine{start=.1,end=1.1,font=42,words=new[] {
                 new CaptionWord {at=.1,text="МИР"}, new CaptionWord {at=.6,text="ТЕСТ",color="#ff0000"}}};
             var spec = new Render {
-                title="Words",width=540,ratio="1:1",fps=30,split=50,offset=.1,loop=true,
+                title="Words",width=540,ratio="1:1",fps=30,split=50,offset=.1,
                 top=new Track {id=main.id,x=.5,y=.5,fit="cover"},
                 bottom=new Track {id=a.id,more=new[]{b.id},x=.5,y=.5,fit="cover"},
                 clips=new[]{part},
@@ -83,7 +83,11 @@ namespace ClipStudio
             };
             for (int n=0;n<36;n++)
             {
-                Require(pixels(n,480,(n+3)%15<9?0:2)>10000,"Lower queue order at "+n);
+                if (n<12) Require(pixels(n,480,n<6?0:2)>10000,"Lower source order at "+n);
+                else {
+                    int k=((n*540+480)*540+200)*3;
+                    Require(data[k]<10 && data[k+1]<10 && data[k+2]<10,"Lower track should end at frame 12, got color at "+n);
+                }
                 bool speechVisible=n<6 || n>=12;
                 Require((pixels(n,200,0)>100)==speechVisible,"Pinned red word or ad gap at "+n);
                 Require((pixels(n,200,1)>100)==(speechVisible && n<21),"Active word at "+n);
@@ -92,7 +96,7 @@ namespace ClipStudio
                 Require((pixels(n,70,0)>100)==titleVisible && (pixels(n,70,1)>100)==titleVisible,
                     "Multicolor title clock at "+n);
             }
-            Console.WriteLine("[ok] All 36 frames of colored titles, highlighted words, ad gap and multi-file loop");
+            Console.WriteLine("[ok] All 36 frames of titles, highlighted words and two lower files followed by black");
             title.colors[1]="unsafe";
             caught=false;
             try {spec.Validate(lib);} catch(UserError){caught=true;}
@@ -113,7 +117,7 @@ namespace ClipStudio
             Require(m.fps==60 && Math.Abs(m.duration-2.8)<.01,"Long playlist duration");
             Require(!new[]{"*.ass","*.mov","*.ffconcat"}.Any(pattern=>Directory.GetFiles(Util.Data,pattern).Any()),
                 "Unreleased intermediate files");
-            Console.WriteLine("[ok] 60 fps queue with offset, repeated entries and temporary-file cleanup");
+            Console.WriteLine("[ok] 60 fps with explicit duplicate entries, offset and temporary-file cleanup");
             spec.title="ExactFrame";
             part.end=.25;
             title.start=.01667;

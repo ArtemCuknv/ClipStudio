@@ -1,0 +1,116 @@
+/* The violet selection belongs to the source. Mint handles edit the lower track. */
+:root:has(#lowerTools:not([hidden])) { --lower-tools:48px }
+#lowerHint {display:grid; gap:9px; color:#b9bbc6; font-size:12px; line-height:1.55}
+#lowerHint div {display:flex; align-items:center; justify-content:space-between; gap:4px}
+#lowerHint button {color:var(--mint); font-size:12px; min-height:27px; padding:0 4px; gap:6px}
+#lowerHint button:last-child {color:#b9bbc6}
+#lowerHint .icon {width:14px; height:14px}
+.clip-row.has-lower .clip-content strong:after {content:''; display:inline-block; margin:0 0 2px 7px; width:12px; height:5px; background:linear-gradient(to right,var(--mint) 0 57%,transparent 57% 70%,var(--mint) 70%); border-radius:1px}
+#lowerTools {
+  display:flex; align-items:center; gap:16px; height:calc(var(--lower-tools) - 5px);
+  padding:0 9px 0 6px; border:1px solid #33413f; background:#1b2526; border-radius:9px;
+  margin-bottom:5px; color:#c8d7d7; font-size:12px
+}
+#lowerInsert {height:29px; padding:0 11px; gap:6px; background:#2e4946; color:#a3f2e3; border:1px solid #43645f; font-size:13px; border-radius:6px}
+#lowerInsert:hover:not(:disabled) {background:#395c56}
+#lowerInsert .icon {width:16px; height:16px}
+.lower-title {flex:1; min-width:0; display:flex; gap:12px; align-items:center}
+#lowerName {overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; font-weight:550; color:#f0f7f5}
+#lowerTime {flex-shrink:0; font-variant-numeric:tabular-nums; color:var(--mint)}
+.lower-fields, .lower-fields label, .lower-actions {display:flex; align-items:center; gap:8px}
+.lower-fields {gap:18px}
+.lower-fields .time {background:#12191b; border:1px solid #354646; border-radius:6px; width:83px; height:28px; font-size:12px}
+.lower-fields .time.long {width:99px}
+.lower-fields .time:focus-visible {border-color:var(--mint)}
+.lower-actions {gap:4px; padding-left:12px; border-left:1px solid #3c4c4a}
+.lower-actions button {color:#cedddb; border-radius:6px}
+#lowerRight .icon {transform:rotate(180deg)}
+.lower-actions button:hover:not(:disabled) {color:var(--mint);background:#304541}
+#lowerDelete:hover:not(:disabled) {color:#ffa7a3; background:#463136}
+#menu.lower-menu {max-height:min(350px,50vh); max-width:min(360px,92vw); overflow:auto}
+#menu.lower-menu button {white-space:normal; overflow-wrap:anywhere; text-align:left}
+#menu.lower-menu button:last-child {color:var(--mint)}
+#selection, .handle {bottom:calc(var(--row) + 5px)}
+#stripBottom {background:repeating-linear-gradient(130deg,#23232b 0 2px,#1e1e25 2px 8px)}
+#lowerLane {position:absolute; inset:auto 0 0; height:var(--row); touch-action:none; z-index:1; overflow:hidden; border-radius:6px}
+#lowerEmpty {position:absolute; inset-block:0; display:grid; place-items:center; white-space:nowrap; overflow:hidden; font-size:12px; color:#b5c5c6; pointer-events:none}
+#lowerBlocks {position:absolute; inset:0; pointer-events:none}
+.lower-piece {
+  pointer-events:auto; position:absolute; inset-block:0; border-radius:6px; border:1px solid #56b5a6;
+  background:linear-gradient(180deg,#17464033 10%,#061914a8 100%); cursor:grab; overflow:hidden; color:white
+}
+.lower-piece:hover {border-color:#adfff0}
+.lower-piece.chosen {border-color:var(--mint); box-shadow:inset 0 0 0 1px var(--mint); background-color:#5fd4b515}
+.lower-piece:focus-visible {outline-color:white; outline-offset:-4px}
+.lower-piece span {
+  position:absolute; left:12px; right:12px; bottom:4px; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; font:540 11px/1.5 var(--num); text-shadow:0 1px 3px #000,0 1px 6px #000
+}
+.lower-grip {position:absolute; inset-block:0; width:min(10px,26%); display:grid; place-items:center; cursor:ew-resize}
+.lower-grip.left {left:0}
+.lower-grip.right {right:0}
+.lower-piece:hover .lower-grip, .lower-piece.chosen .lower-grip {background:var(--mint)}
+.lower-piece:hover .lower-grip:before, .lower-piece.chosen .lower-grip:before {content:''; background:#225048; border-radius:2px; width:2px; height:15px}
+.lower-piece.cut-left {border-left:0; border-top-left-radius:0; border-bottom-left-radius:0}
+.lower-piece.cut-right {border-right:0; border-top-right-radius:0; border-bottom-right-radius:0}
+.lower-piece.cut-left .left,.lower-piece.cut-right .right {display:none}
+#lowerLane.moving {cursor:grabbing}
+#lowerLane.trimming {cursor:ew-resize}
+#lowerLane.moving .lower-piece, #lowerLane.trimming .lower-piece {pointer-events:none}
+#lowerLane.drop-active {outline:2px dashed var(--mint); outline-offset:-2px}
+#lowerCursor,#lowerDrop {position:absolute; inset-block:0; width:2px; pointer-events:none; background:var(--mint); box-shadow:0 0 5px #000}
+#lowerDrop {width:3px; background:white}
+#lowerBanner {position:absolute; inset-block:0; pointer-events:none; background:#feca7422; border-inline:1px dashed var(--gold); border-top:3px solid var(--gold)}
+.separate-clock #playhead,.separate-clock #spotMarker {bottom:calc(var(--row) + 3px)}
+@media (min-width:961px) {
+  .inspector section {padding-block:clamp(9px,5vh - 30px,23px); gap:clamp(8px,4vh - 25px,19px)}
+  #lowerHint {gap:5px;line-height:1.4}
+}
+@media (min-width:961px) and (min-height:831px) and (max-height:900px) {
+  .inspector section {padding-block:8px; gap:7px}
+  .inspector .range-control {gap:2px}
+  .inspector .segmented {height:35px}
+}
+@media (min-width:961px) and (max-height:830px) {
+  .inspector section {padding-block:7px; gap:6px}
+  #lowerHint {gap:4px; line-height:1.35}
+  .inspector .segmented {height:32px}
+  .inspector .range-control {gap:1px}
+}
+@media (min-width:961px) and (max-height:760px) {
+  #lowerHint p {display:none}
+  .inspector section {padding-block:6px; gap:5px}
+  .inspector .heading {min-height:23px}
+  #lowerHint button {min-height:23px}
+}
+@media (max-width:1100px) {
+  #lowerTools,.lower-fields {gap:10px}
+  .lower-fields label {gap:5px}
+  .lower-actions {padding-left:7px;gap:0}
+  #lowerTime {display:none}
+}
+@media (max-width:960px) {
+  .lower-title {display:none}
+  .lower-fields {flex:1;justify-content:space-evenly}
+  .lower-fields label {font-size:11.5px}
+  #lowerInsert {padding:0 7px}
+}
+@media (max-width:860px) {
+  :root:has(#lowerTools:not([hidden])) {--lower-tools:101px}
+  #lowerTools {display:grid;grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px; padding:5px}
+  .lower-title {display:flex}
+  .lower-fields {grid-column:1/-1; grid-row:2; justify-content:space-between}
+  .lower-fields label {flex:1; min-width:0; flex-direction:column; gap:2px}
+  .lower-fields input.time {width:100%; min-width:0; max-width:110px; font-size:11.5px}
+  .lower-fields input.long {font-size:10px}
+  #lowerName {font-size:11px}
+}
+@media (max-width:440px) {
+  .lower-actions {border:0; padding:0}
+  .lower-actions .square {width:27px}
+}
+@media (max-width:700px) {
+  .timeline-content {grid-template-columns:48px minmax(0,1fr); gap:13px}
+  .track-labels > div {gap:3px}
+  .track-labels > div:first-child {justify-content:flex-end}
+}

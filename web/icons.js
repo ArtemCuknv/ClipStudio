@@ -1,4 +1,5 @@
 const paths = {
+  queue:'<rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/>',
   palette:'<path d="M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.5-3.3c-1.6-1.8-.5-3.7 1.7-3.7H18a3.3 3.3 0 0 0 3-3.6C20.8 6.1 16.3 3 12 3Z"/><circle cx="7" cy="12" r="1"/><circle cx="10" cy="8" r="1"/><circle cx="15" cy="8" r="1"/>',
   back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
   up:'<path d="M12 19V5m-6 6 6-6 6 6"/>',
@@ -36,7 +37,6 @@ const paths = {
   contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/>',
   sound: '<path d="M3 9v6h4l5 4V5L7 9zM16 8.5a5 5 0 0 1 0 7M18.8 5a9.5 9.5 0 0 1 0 14"/>',
   muted: '<path d="M3 9v6h4l5 4V5L7 9zM16 10l5 5m0-5-5 5"/>',
-  loop: '<path d="M3 11V9a3 3 0 0 1 3-3h14m-4-4 4 4-4 4m5 3v2a3 3 0 0 1-3 3H4m4-4-4 4 4 4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   play: '<path d="M6 4.9A1.7 1.7 0 0 1 8.6 3.5l12 7.1a1.6 1.6 0 0 1 0 2.8l-12 7.1A1.7 1.7 0 0 1 6 19z" fill="currentColor" stroke="none"/>',
   pause: '<rect x="5" y="4" width="5" height="16" rx="1.2" stroke="none" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.2" stroke="none" fill="currentColor"/>',

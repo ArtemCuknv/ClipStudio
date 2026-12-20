@@ -1,4 +1,4 @@
-import { time, seconds, sourceTime, youtubeTime, dimensions, makeClips } from '../web/core.js'
+import { time, seconds, defaults, youtubeTime, dimensions, makeClips } from '../web/core.js'
 
 function eq(actual,expected) {
   if (JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error(JSON.stringify({expected,actual}))
@@ -18,18 +18,19 @@ Deno.test('Link timestamps',()=>{
   eq(youtubeTime('https://www.youtube.com/shorts/AbC_1234-56#t=23.5'),23.5)
   eq(youtubeTime('https://youtu.be/AbC_1234-56?t=broken'),0)
 })
-Deno.test('Offset applies to first playback pass only',()=>{
-  eq(sourceTime(10,10,9,10,true),9)
-  eq(sourceTime(11,10,9,10,true),0)
-  eq(sourceTime(22,10,9,10,true),1)
-  eq(sourceTime(22,10,9,10,false),10)
+Deno.test('New projects have no automatic loop settings and new clips have independent tracks',()=>{
+  eq('loop' in defaults(),false)
+  eq('offset' in defaults(),false)
+  const [first,second]=makeClips(10,5)
+  first.lower.push({id:'a',at:1,offset:2,duration:1})
+  eq(second.lower,[])
 })
 Deno.test('Splits cover the entire input, including a short remainder',()=>{
   const parts=makeClips(3666,12)
   eq(parts.length,306)
-  eq(parts.at(-1),{start:3660,end:3666})
-  eq(makeClips(60,30),[{start:0,end:30},{start:30,end:60}])
-  eq(makeClips(5.04,5),[{start:0,end:5.04}])
+  eq(parts.at(-1),{start:3660,end:3666,lower:[]})
+  eq(makeClips(60,30),[{start:0,end:30,lower:[]},{start:30,end:60,lower:[]}])
+  eq(makeClips(5.04,5),[{start:0,end:5.04,lower:[]}])
   eq(makeClips(5,0),[])
 })
 Deno.test('Frame sizes and both panes are even for H.264',()=>{

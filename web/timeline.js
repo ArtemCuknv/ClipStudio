@@ -1,6 +1,7 @@
-import { $, clamp, round, time, paint, rangeFill, snap, fileReady, sourceTime } from './core.js'
-import { atPause, bottomClock } from './placement.js'
+import { $, clamp, round, time, paint, rangeFill, snap, fileReady } from './core.js'
+import { atPause } from './placement.js'
 import { locate } from './queue.js'
+import { endOf } from './lower.js'
 
 // A separate, muted decoder samples just the visible area. Scrubbing never
 // seeks the playback element to generate thumbnails.
@@ -34,18 +35,22 @@ class Sampler {
     this.ready = true
     this.pump()
   }
-  get(t, frames) {
-    const key = Math.floor(clamp(t,0,this.media.duration-.003) * 30 + .00001)
+  get(t, frames, item=null) {
+    let key = Math.floor(clamp(t,0,this.media.duration-.003) * 30 + .00001)
+    if (item) key=clamp(key,Math.ceil(item.start*30-.00001),Math.ceil(item.end*30-.00001)-1)
+    // Keep a stable set smaller than the cache. Hundreds of tiny cuts must
+    // not constantly evict and re-request each other's thumbnails.
+    if (frames.size<160) frames.add(key)
     if (this.cache.has(key)) return this.cache.get(key)
-    frames.add(key)
-    let best = this.first, distance = Infinity
+    let best = item && item.index>0?null:this.first, distance = Infinity
     for (const [k,image] of this.cache) {
+      if (item && (k/30<item.start-.000001 || k/30>=item.end-.000001)) continue
       if (Math.abs(k-key) < distance) {best=image; distance=Math.abs(k-key)}
     }
     return best
   }
   request(frames) {
-    this.queue = [...frames]
+    this.queue = [...frames].filter(k=>!this.cache.has(k))
     if (this.items) this.queue.sort((a,b)=>a-b)
     this.pump()
   }
@@ -129,7 +134,7 @@ export class Timeline {
     this.draw()
   }
   reset() {
-    if (this.clip && this.clip.end-this.clip.start < this.duration/30) this.fit()
+    if (this.clip && this.clip.end-this.clip.start < this.duration*.35) this.fit()
     else this.view(0,this.duration)
   }
   fit() {
@@ -191,22 +196,35 @@ export class Timeline {
     if (this.drawPending) return
     this.drawPending = requestAnimationFrame(() => {
       this.drawPending = 0
-      const state = this.app.state
       for (const key of ['top','bottom']) {
         const sampler = this[key], top = key==='top'
         const el = $(top?'stripTop':'stripBottom'), ctx = context(el)
         if (!this.clip || !sampler.media || !this.width) continue
-        const h = el.clientHeight, count = Math.ceil(this.width/(h*(top?1.64:1.24))), frames = new Set()
-        const cell = this.width/count
+        const h = el.clientHeight, frames = new Set()
+        if (!top) {
+          const lower=this.app.lower
+          for (const p of lower.pieces) {
+            const m=lower.source(p)
+            if (!m) continue
+            const x=lower.x(p.at),end=lower.x(endOf(p))
+            const from=Math.max(0,x),to=Math.min(this.width,end)
+            if (to<=from) continue
+            const n=Math.ceil((to-from)/(h*1.24)), step=(to-from)/n
+            for (let i=0;i<n;i++) {
+              const center=from+(i+.5)*step
+              const t=m.start+p.offset+(center-x)/(end-x)*p.duration
+              const image=sampler.get(t,frames,m)
+              const left=Math.round(from+i*step)
+              paint(ctx,image,left,0,Math.round(from+(i+1)*step)-left,h)
+            }
+          }
+          if (!lower.drag && !this.drag) sampler.request(frames)
+          continue
+        }
+        const count = Math.ceil(this.width/(h*1.64)), cell = this.width/count
         for (let i=0;i<count;i++) {
           const t = this.start + (i+.5)*this.span/count
-          let mediaTime = t
-          if (!top) {
-            const dur = sampler.media.duration
-            mediaTime = sourceTime(bottomClock(this.clip,t),this.clip.start,state.offset,dur,state.loop)
-            if (t < this.clip.start && state.loop) mediaTime = ((state.offset+t-this.clip.start)%dur+dur)%dur
-          }
-          const image = sampler.get(mediaTime,frames)
+          const image = sampler.get(t,frames)
           const x = Math.round(cell*i)
           paint(ctx,image,x,0,Math.round(cell*(i+1))-x,h)
         }
@@ -215,6 +233,7 @@ export class Timeline {
     })
   }
   selection() {
+    this.app.lower?.draw()
     const has = !!this.clip, w = this.width
     const x = has ? this.position(this.clip.start) : 0
     const y = has ? this.position(this.clip.end) : w
@@ -239,6 +258,7 @@ export class Timeline {
     }
   }
   cursor(pos,follow=false) {
+    this.app.lower?.updateCursor()
     if (follow && this.atZoom && (pos < this.start || pos > this.start+this.span)) this.view(pos-this.span*.15,this.span)
     const x = this.position(pos)
     $('playhead').hidden = !this.duration || x < -.5 || x>this.width+.5

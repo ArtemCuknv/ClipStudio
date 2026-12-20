@@ -2,6 +2,7 @@ import { $,all,api,clamp,time,pad,wait,dimensions,toast,makeClips,youtubeTime } 
 import { icon } from './icons.js'
 import { clipLength, forExport } from './placement.js'
 import { compileCaptions, compileTexts } from './words.js'
+import { recutLower } from './lower.js'
 
 function open(dialog) {
   const err = dialog.querySelector('.error')
@@ -138,6 +139,7 @@ export class Dialogs {
     this.hideMenu()
     if (visible) return
     this.anchor = button
+    menu.classList.toggle('lower-menu',button.id==='lowerInsert')
     button.setAttribute('aria-expanded',true)
     menu.replaceChildren()
     for (const [label,ico,action,style] of items) {
@@ -151,9 +153,9 @@ export class Dialogs {
     const bounds = button.getBoundingClientRect()
     menu.hidden = false
     const above = bounds.bottom+menu.offsetHeight+12 > innerHeight
-    const left = button.id === 'ratioButton' ? bounds.left : bounds.right-menu.offsetWidth
+    const left = ['ratioButton','lowerInsert'].includes(button.id) ? bounds.left : bounds.right-menu.offsetWidth
     Object.assign(menu.style,{
-      top:(above ? bounds.top-menu.offsetHeight-6 : bounds.bottom+6)+'px',
+      top:clamp(above ? bounds.top-menu.offsetHeight-6 : bounds.bottom+6,8,innerHeight-menu.offsetHeight-8)+'px',
       left:clamp(left,8,innerWidth-menu.offsetWidth-8)+'px'
     })
   }
@@ -262,7 +264,7 @@ export class Dialogs {
   }
   showExport() {
     const app = this.app, s = app.state
-    if (!app.media.top || !app.media.bottom || !app.clip) return toast('Сначала добавьте верхнее и нижнее видео.')
+    if (!app.media.top || !app.clip) return toast('Сначала добавьте верхнее видео.')
     app.player.pause()
     $('exportTitle').textContent = s.title
     $('exportPath').textContent = app.session.folder
@@ -287,7 +289,7 @@ export class Dialogs {
     const tooMany = clips.length>500
     $('splitSummary').textContent = tooMany ? 'Больше 500 фрагментов. Увеличьте длительность.' :
       'Весь исходник (' + time(this.app.duration,false) + ') будет разделён на фрагменты. Получится: ' + clips.length +
-      '. Список заменит текущую нарезку. Остаток сохранится.'
+      '. Нижние ролики останутся на своих местах. Текущие фрагменты, надписи и баннеры будут заменены.'
     $('splitForm').querySelector('[type=submit]').disabled = !clips.length || tooMany
     return clips
   }
@@ -308,7 +310,7 @@ export class Dialogs {
     })
     document.addEventListener('keydown', e => { if (e.key==='Escape') this.hideMenu() })
     window.addEventListener('resize',()=>this.hideMenu())
-    document.addEventListener('scroll',()=>this.hideMenu(),true)
+    document.addEventListener('scroll',e=>{if (e.target!==$('menu')) this.hideMenu()},true)
     $('shortcuts').onclick = () => {app.player.pause();open($('helpDialog'))}
     $('loadDemos').onclick = () => { $('helpDialog').close(); app.demos() }
     $('ratioButton').onclick = e => {
@@ -335,6 +337,11 @@ export class Dialogs {
       button.disabled = true
       try {
         const selected=this.chosen()
+        if (!app.session.manualLower || !s.bottom.id && !app.session.emptyLower) {
+          app.session=await api.init()
+          if (!app.session.manualLower || !s.bottom.id && !app.session.emptyLower)
+            throw new Error('Обновите приложение для экспорта нижней дорожки. Выйдите из ClipStudio через значок у часов, снова запустите Start.cmd и обновите вкладку.')
+        }
         const job = await api.request('render', {...s,captions:compileCaptions(s.captions,dims,selected),
           clips:selected.map(c=>({...forExport(c,dims),texts:compileTexts(c,dims)}))})
         $('exportDialog').close()
@@ -373,6 +380,10 @@ export class Dialogs {
       e.preventDefault()
       const clips = this.splitInfo()
       if (clips.length && clips.length<=500) {
+        if (!recutLower(app.state.clips,clips)) {
+          $('splitSummary').textContent='В одном из фрагментов больше 500 нижних отрезков. Уменьшите длительность фрагмента.'
+          return
+        }
         app.checkpoint()
         app.state.clips = clips
         app.select(0,true)

@@ -196,7 +196,7 @@ namespace ClipStudio
             if (path == "/api/session")
             {
                 var job = Jobs.Current;
-                Json(res, new { key, youtube = Binaries.Ytdlp != null, speech=Speech.Available,
+                Json(res, new { key, youtube = Binaries.Ytdlp != null, speech=Speech.Available, manualLower=true, emptyLower=true,
                     folder = Util.Exports, job = job != null && job.Running ? job.Snapshot() : null });
                 return;
             }
