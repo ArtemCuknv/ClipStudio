@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#141418">
+  <title>ClipStudio — Видеоредактор</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pause.css">
+  <link rel="stylesheet" href="/captions.css">
+  <link rel="stylesheet" href="/queue.css">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand"><img src="/mark.svg" alt="" width="34" height="34">ClipStudio</div>
+    <div class="separator"></div>
+    <button class="project-name" id="rename" title="Переименовать проект"><span id="projectName">Новый проект</span><i data-icon="pencil"></i></button>
+    <input id="titleInput" maxlength="70" aria-label="Название проекта" autocomplete="off" hidden>
+    <div class="app-actions">
+      <span class="local" title="Проект сохраняется в этом браузере. Рендер работает на этом компьютере."><b></b>Локально</span>
+      <span class="separator"></span>
+      <button class="square" id="shortcuts" title="Горячие клавиши и подсказки (?)" aria-label="Горячие клавиши и подсказки"><i data-icon="keys"></i></button>
+      <button class="square" data-folder title="Открыть папку экспорта" aria-label="Открыть папку экспорта"><i data-icon="folder"></i></button>
+      <button class="secondary cc-tool" id="ccButton" title="Субтитры по речи (C)" aria-label="Субтитры" aria-haspopup="dialog" disabled><i data-icon="cc"></i><span>Субтитры</span></button>
+      <button class="secondary cc-tool" id="textButton" title="Надписи с таймером (T)" aria-label="Текст" aria-haspopup="dialog" disabled><i data-icon="type"></i><span>Текст</span></button>
+      <button class="secondary" id="spotButton" title="Баннер на паузе (B)" aria-haspopup="dialog" disabled><i data-icon="speaker"></i>Баннер</button>
+      <button class="primary" id="export"><i data-icon="export"></i>Экспорт</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="library sidebar">
+      <section class="sources">
+        <div class="heading">
+          <h2><button id="sourcesToggle" aria-expanded="true" title="Свернуть исходники">Исходники<i data-icon="chevron"></i></button></h2>
+          <button id="swap" class="square small" title="Поменять видео местами" aria-label="Поменять видео местами"><i data-icon="vertical"></i></button>
+        </div>
+        <div class="source" data-source="top">
+          <div class="source-heading"><h3><i data-icon="top"></i>Верхнее видео</h3><button data-path="top" title="Открыть верхнее видео по пути без копирования"><i data-icon="link"></i>Путь</button></div>
+          <div class="file">
+            <button data-pick="top" class="file-content" title="Выбрать файл с компьютера">
+              <span class="thumb"><i data-icon="video"></i><img alt="" hidden></span>
+              <span class="meta"><strong></strong><small></small></span>
+            </button>
+            <button class="square small remove" data-remove="top" title="Убрать верхнее видео" aria-label="Убрать верхнее видео"><i data-icon="close"></i></button>
+          </div>
+          <div class="source-actions">
+            <button data-pick="top" class="secondary"><i data-icon="folder"></i><span>Файл</span></button>
+            <button id="youtube" class="secondary"><i data-icon="youtube"></i>YouTube</button>
+          </div>
+        </div>
+        <div class="source" data-source="bottom">
+          <div class="source-heading"><h3><i data-icon="bottom"></i>Нижнее видео</h3><button data-path="bottom" title="Открыть нижнее видео по пути без копирования"><i data-icon="link"></i>Путь</button></div>
+          <div class="file">
+            <button data-pick="bottom" class="file-content" title="Выбрать видео с шариками">
+              <span class="thumb"><i data-icon="video"></i><img alt="" hidden></span>
+              <span class="meta"><strong></strong><small></small></span>
+            </button>
+            <button class="square small remove" data-remove="bottom" title="Убрать нижнее видео" aria-label="Убрать нижнее видео"><i data-icon="close"></i></button>
+          </div>
+          <div id="queueBox" hidden>
+            <div class="queue-info"><span id="queueNow"></span><span id="queueDuration"></span></div>
+            <div id="queueList" aria-label="Порядок нижних видео"></div>
+          </div>
+          <div class="source-actions">
+            <button data-pick="bottom" class="secondary" title="Выбрать одно или несколько видео вместо текущих"><i data-icon="folder"></i><span>Выбрать файлы</span></button>
+            <button id="queueAdd" class="secondary" title="Добавить одно или несколько видео в конец очереди"><i data-icon="plus"></i>Добавить</button>
+          </div>
+        </div>
+      </section>
+      <section class="clips">
+        <div class="heading">
+          <h2>Фрагменты <span class="count" id="count">1</span></h2>
+          <button class="square small" id="splitClips" aria-label="Нарезать по длительности" title="Нарезать всё видео по длительности"><i data-icon="scissors"></i></button>
+        </div>
+        <div id="clipList"></div>
+        <button id="addClip" class="add"><i data-icon="plus"></i>Добавить фрагмент</button>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage" aria-label="Предпросмотр">
+      <div class="stage-tools">
+        <button id="ratioButton" class="glass" aria-label="Пропорции кадра" aria-haspopup="true" aria-expanded="false">
+          <span class="ratio-icon"></span><span id="ratioText">9:16</span><i data-icon="chevron"></i>
+        </button>
+        <button id="fullscreen" class="square glass" title="На весь экран (F)" aria-label="На весь экран"><i data-icon="fullscreen"></i></button>
+      </div>
+      <div class="frame" id="frame">
+        <div class="pane" data-pane="top">
+          <video id="topVideo" preload="auto" playsinline disablepictureinpicture></video>
+          <button class="empty" data-pick="top"><i data-icon="plus"></i>Верхнее видео</button>
+        </div>
+        <div class="pane" data-pane="bottom">
+          <video id="bottomVideo" preload="auto" playsinline disablepictureinpicture muted></video>
+          <video id="bottomStandby" preload="auto" playsinline disablepictureinpicture muted hidden></video>
+          <button class="empty" data-pick="bottom"><i data-icon="plus"></i>Нижнее видео</button>
+        </div>
+        <div id="divide" role="slider" aria-label="Высота верхнего видео" aria-valuemin="25" aria-valuemax="75" aria-valuenow="45" tabindex="0"><b></b></div>
+        <video id="insertVideo" preload="auto" playsinline disablepictureinpicture hidden></video>
+        <div id="subtitleLayer" class="frame-print outlined" hidden></div>
+        <div id="textLayer"></div>
+        <div class="preview-flash" id="previewFlash" hidden></div>
+      </div>
+      <button id="fullPlay" class="glass" aria-label="Пауза или воспроизведение"><i data-icon="play"></i></button>
+    </section>
+
+    <aside class="inspector sidebar">
+      <section class="layout-options">
+        <div class="heading">
+          <h2>Настройки</h2>
+          <button class="square small" id="reset" title="Сбросить настройки кадра и звука" aria-label="Сбросить настройки"><i data-icon="refresh"></i></button>
+        </div>
+        <div class="range-control">
+          <label for="split">Разделение кадра <output for="split" id="splitValue">45 / 55</output></label>
+          <input type="range" min="25" max="75" step="1" value="45" id="split">
+        </div>
+      </section>
+      <section data-settings="top">
+        <h3><i data-icon="top"></i>Верхнее видео</h3>
+        <div class="segmented" data-fit="top" role="group" aria-label="Кадрирование верхнего видео">
+          <button data-value="cover" aria-pressed="true" title="Заполнить всю область. Перетащите видео в кадре, чтобы выбрать видимую часть."><i data-icon="fill"></i>Заполнить</button>
+          <button data-value="contain" aria-pressed="false" title="Показать картинку целиком"><i data-icon="fit"></i>Вписать</button>
+        </div>
+        <div class="range-control">
+          <label for="contrast"><i data-icon="contrast"></i>Контраст<output for="contrast" id="contrastValue">+8%</output></label>
+          <input type="range" id="contrast" min="-50" max="50" value="8" step="1" title="Двойной щелчок — вернуть 0%">
+        </div>
+        <div class="range-control">
+          <div class="control-line"><button class="sound" data-mute="top" aria-label="Звук верхнего видео" title="Включить или выключить звук"><i data-icon="sound"></i></button><label for="topVolume">Громкость</label><output for="topVolume" id="topVolumeValue">100%</output></div>
+          <input type="range" id="topVolume" min="0" max="100" step="1" value="100" aria-label="Громкость верхнего видео">
+        </div>
+      </section>
+      <section data-settings="bottom">
+        <h3><i data-icon="bottom"></i>Нижнее видео</h3>
+        <div class="segmented" data-fit="bottom" role="group" aria-label="Кадрирование нижнего видео">
+          <button data-value="cover" aria-pressed="true" title="Заполнить всю область. Перетащите видео в кадре, чтобы выбрать видимую часть."><i data-icon="fill"></i>Заполнить</button>
+          <button data-value="contain" aria-pressed="false" title="Показать картинку целиком"><i data-icon="fit"></i>Вписать</button>
+        </div>
+        <div class="range-control">
+          <div class="control-line"><button class="sound" data-mute="bottom" aria-label="Звук нижнего видео" title="Включить или выключить звук"><i data-icon="muted"></i></button><label for="bottomVolume">Громкость</label><output for="bottomVolume" id="bottomVolumeValue">0%</output></div>
+          <input type="range" id="bottomVolume" min="0" max="100" step="1" value="0" aria-label="Громкость нижнего видео">
+        </div>
+        <div class="control-line offset"><i data-icon="clock"></i><label for="offset">Начать с</label><input id="offset" type="text" class="time" value="00:00.00" spellcheck="false" aria-label="Начало нижнего видео"></div>
+        <label class="control-line looping" title="После последнего видео повторять всю очередь с начала. Если выключить, останется последний кадр."><i data-icon="loop"></i><span id="loopLabel">Зациклить</span><input type="checkbox" role="switch" id="loop" checked></label>
+      </section>
+    </aside>
+
+    <section class="timeline" aria-label="Монтажная шкала">
+      <div class="timeline-tools">
+        <div class="trim-times">
+          <div class="time-pair">
+            <button id="setIn" title="Начало по курсору (I)" aria-label="Установить начало по курсору"><i data-icon="in"></i></button>
+            <input id="start" type="text" class="time" value="00:00.00" spellcheck="false" aria-label="Начало фрагмента" title="Начало фрагмента">
+          </div>
+          <span>—</span>
+          <div class="time-pair">
+            <input id="end" type="text" class="time" value="00:15.00" spellcheck="false" aria-label="Конец фрагмента" title="Конец фрагмента">
+            <button id="setOut" title="Конец по курсору (O)" aria-label="Установить конец по курсору"><i data-icon="out"></i></button>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="prev" class="square" title="К началу фрагмента (Home)" aria-label="К началу фрагмента"><i data-icon="prev"></i></button>
+          <button id="play" class="primary" aria-label="Воспроизвести" title="Воспроизведение или пауза (пробел)"><i data-icon="play"></i></button>
+          <button id="next" class="square" title="К концу фрагмента (End)" aria-label="К концу фрагмента"><i data-icon="next"></i></button>
+          <div class="current-time" id="sourceClock"><input id="current" type="text" class="time" value="00:00.00" spellcheck="false" aria-label="Перейти ко времени" title="Перейти ко времени (G)"><em>/</em><span id="duration">00:24.00</span></div>
+          <div id="spotClock" hidden>
+            <button id="spotEdit" title="Настроить баннер" aria-label="Настроить баннер"><i data-icon="speaker"></i></button>
+            <input id="spotSeek" type="range" min="0" max="6.5" step=".01" value="0" aria-label="Позиция в баннере">
+            <span id="spotLeft"></span>
+            <button id="spotSkip" title="Перейти за баннер" aria-label="Перейти за баннер"><i data-icon="next"></i></button>
+          </div>
+        </div>
+        <div class="zoom-tools">
+          <button class="square small" id="zoomOut" aria-label="Уменьшить масштаб" title="Уменьшить масштаб"><i data-icon="minus"></i></button>
+          <input type="range" min="0" max="1000" id="zoom" value="0" aria-label="Масштаб шкалы">
+          <button class="square small" id="zoomIn" aria-label="Увеличить масштаб" title="Увеличить масштаб"><i data-icon="zoom"></i></button>
+          <span class="separator"></span>
+          <button class="square small" id="fitSelection" aria-label="Показать фрагмент или весь исходник" title="Показать фрагмент или весь исходник"><i data-icon="crop"></i></button>
+        </div>
+      </div>
+      <div class="timeline-content">
+        <div class="track-labels">
+          <div><i data-icon="top"></i><span>Верх</span><button class="square small" data-mute="top" aria-label="Звук верхней дорожки" title="Звук верхней дорожки"><i data-icon="sound"></i></button></div>
+          <div><i data-icon="bottom"></i><span>Низ</span><button class="square small" data-mute="bottom" aria-label="Звук нижней дорожки" title="Звук нижней дорожки"><i data-icon="muted"></i></button></div>
+        </div>
+        <div class="timeline-window">
+          <div id="lanes">
+            <canvas id="ruler" aria-label="Шкала времени"></canvas>
+            <canvas id="stripTop" class="strip"></canvas>
+            <canvas id="stripBottom" class="strip"></canvas>
+            <div class="shade before"></div><div class="shade after"></div>
+            <div id="selection" title="Перетащите верхнюю грань, чтобы сдвинуть фрагмент"></div>
+            <div class="handle" id="handleIn" title="Начало фрагмента"></div>
+            <div class="handle" id="handleOut" title="Конец фрагмента"></div>
+            <div id="playhead"></div>
+            <div id="spotMarker" hidden>
+              <button id="spotPoint" aria-label="Посмотреть баннер"><i data-icon="speaker"></i><span></span></button>
+            </div>
+          </div>
+          <div id="overview" hidden><div id="viewport"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="popover" id="menu" hidden></div>
+
+  <dialog id="captionDialog" aria-label="Субтитры и текст">
+    <div class="cc-head">
+      <nav class="cc-tabs" aria-label="Тип текста">
+        <button id="ccTab"><i data-icon="cc"></i>Субтитры</button>
+        <button id="textTab"><i data-icon="type"></i>Текст</button>
+      </nav>
+      <span id="ccFragment"></span>
+      <button class="square" id="ccClose" title="Закрыть без сохранения" aria-label="Закрыть без сохранения"><i data-icon="close"></i></button>
+    </div>
+    <div class="cc-main">
+      <section class="cc-monitor" aria-label="Просмотр фрагмента">
+        <div id="captionStage"></div>
+        <div class="cc-transport">
+          <div class="cc-rail"><div id="ccRegions"></div><input id="ccSeek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Время готового ролика"></div>
+          <div class="cc-line">
+            <button id="ccPlay" class="square" title="Воспроизведение или пауза (пробел)" aria-label="Воспроизведение или пауза"><i data-icon="play"></i></button>
+            <input id="ccClock" title="Перейти ко времени готового ролика" aria-label="Текущее время" spellcheck="false">
+            <span id="ccDuration"></span>
+            <button id="ccPrev" class="square small" title="Кадр назад" aria-label="Кадр назад"><i data-icon="prev"></i></button>
+            <button id="ccNext" class="square small" title="Кадр вперёд" aria-label="Кадр вперёд"><i data-icon="next"></i></button>
+          </div>
+        </div>
+      </section>
+      <section class="cc-tools" id="ccPanel" aria-label="Редактор субтитров">
+        <div class="cc-line cc-auto">
+          <select id="ccLanguage" aria-label="Язык речи"><option value="ru">Русский</option><option value="auto">Авто</option><option value="en">English</option><option value="uk">Українська</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option></select>
+          <select id="ccScope" aria-label="Область распознавания"><option value="clip">Фрагмент</option><option value="all">Вся нарезка</option><option value="source">Весь исходник</option></select>
+          <button class="primary" id="ccGenerate">Распознать</button>
+        </div>
+        <div class="cc-design">
+          <div class="cc-line">
+            <label class="cc-check"><input id="ccEnabled" type="checkbox" role="switch">Показывать</label>
+            <label class="cc-check"><input id="ccUpper" type="checkbox">АБВ</label>
+            <label>Слов <select id="ccCount" aria-label="Слов во фразе"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          </div>
+          <div class="cc-line cc-colors">
+            <label>Текст <input type="color" id="ccBase" aria-label="Общий цвет субтитров"></label>
+            <label>Подсветка <input type="color" id="ccColor" aria-label="Цвет текущего слова"></label>
+            <button id="ccInk" class="cc-link" title="Цвет отдельных слов в текущей фразе"><i data-icon="palette"></i>Цвет слов</button>
+          </div>
+          <label class="cc-slider">Размер<input type="range" min="2" max="12" step=".1" id="ccSize"><output id="ccSizeOut"></output></label>
+          <label class="cc-slider">Высота<input type="range" min="6" max="94" step=".1" id="ccY"><output id="ccYOut"></output></label>
+        </div>
+        <div class="cc-line cc-list-head"><strong id="ccTotal"></strong>
+          <button class="cc-link" id="ccAdd"><i data-icon="plus"></i>Фраза</button>
+        </div>
+        <div id="ccList"></div>
+        <div class="cc-line cc-file">
+          <button id="ccImport" title="Открыть файл со временем от начала исходного видео"><i data-icon="folder"></i>SRT / VTT</button>
+          <input type="file" id="ccFile" accept=".srt,.vtt" hidden>
+          <button id="ccSrt" title="Субтитры фрагмента с учётом баннера"><i data-icon="download"></i>Фрагмент</button>
+          <button id="ccFull" title="Все фразы с исходными метками времени"><i data-icon="download"></i>Все фразы</button>
+        </div>
+      </section>
+      <section class="cc-tools" id="textPanel" hidden aria-label="Редактор надписей">
+        <div class="cc-line cc-title-row">
+          <select id="textSelect" aria-label="Выбрать надпись"></select>
+          <button class="secondary" id="textAdd"><i data-icon="plus"></i>Добавить</button>
+          <button class="square small" id="textCopy" title="Дублировать надпись" aria-label="Дублировать надпись"><i data-icon="copy"></i></button>
+          <button class="square small" id="textDelete" title="Удалить надпись" aria-label="Удалить надпись"><i data-icon="trash"></i></button>
+        </div>
+        <div id="textEmpty" class="cc-empty"><i data-icon="type"></i><b>Добавьте надпись</b>Выберите момент на шкале и нажмите «Добавить». У каждой надписи своё время и место в кадре.</div>
+        <div id="textControls">
+          <textarea id="textValue" rows="3" maxlength="400" placeholder="Напишите текст…" aria-label="Текст надписи"></textarea>
+          <div class="cc-line cc-text-style">
+            <label>Цвет <input type="color" id="textColor" aria-label="Цвет текста"></label>
+            <button id="textInk" class="cc-link"><i data-icon="palette"></i>Цвет слов</button>
+            <label class="cc-check"><input type="checkbox" id="textOutline">Обводка</label>
+            <button class="cc-link" id="textCenter"><i data-icon="center"></i>В центр</button>
+          </div>
+          <label class="cc-slider">Размер<input type="range" min="1" max="22" step=".1" id="textSize"><output id="textSizeOut"></output></label>
+          <label class="cc-slider">По X<input type="range" min="0" max="100" step=".1" id="textX"><output id="textXOut"></output></label>
+          <label class="cc-slider">По Y<input type="range" min="0" max="100" step=".1" id="textY"><output id="textYOut"></output></label>
+          <div class="cc-timing">
+            <div><label>Появление<input id="textStart" spellcheck="false"></label><button class="cc-link" id="textFrom">С текущего кадра</button></div>
+            <div><label>Исчезновение<input id="textEnd" spellcheck="false"></label><button class="cc-link" id="textUntil">До текущего кадра</button></div>
+          </div>
+          <div class="cc-line cc-timing-actions">
+            <button id="textJump" class="secondary"><i data-icon="in"></i>К надписи</button>
+            <button id="textLast" class="secondary">До конца ролика</button>
+          </div>
+          <p>Перетаскивайте надпись по кадру. Время считается от начала фрагмента и включает баннер.</p>
+        </div>
+      </section>
+      <section id="inkPanel" class="cc-tools" hidden aria-label="Цвет отдельных слов">
+        <div class="cc-line ink-head">
+          <button id="inkBack" class="secondary"><i data-icon="back"></i>Назад</button>
+          <h3>Цвет слов</h3>
+        </div>
+        <div id="inkWords" aria-label="Слова для окрашивания"></div>
+        <div class="cc-design ink-design">
+          <div class="cc-line">
+            <label>Свой цвет <input type="color" id="inkColor" aria-label="Цвет выбранного слова"></label>
+            <input id="inkHex" maxlength="7" spellcheck="false" aria-label="Код цвета HEX">
+          </div>
+          <div id="inkSwatches"></div>
+          <label class="cc-check" id="inkKeepRow"><input type="checkbox" id="inkKeep" checked>Сохранять цвет при произнесении</label>
+        </div>
+        <div class="cc-line ink-reset">
+          <button class="secondary" id="inkClear">Как у текста</button>
+          <button class="cc-link" id="inkClearAll">Сбросить все слова</button>
+        </div>
+        <p>Нажмите на слово, затем выберите цвет. Остальные слова сохранят свой цвет.</p>
+      </section>
+    </div>
+    <div class="cc-foot">
+      <span id="ccHint" role="status"></span>
+      <button id="ccCancel" class="secondary">Отмена</button>
+      <button class="primary" id="ccSave"><i data-icon="check"></i>Готово</button>
+    </div>
+  </dialog>
+
+  <dialog id="spotDialog" aria-labelledby="spotHeading">
+    <div class="heading">
+      <h2 id="spotHeading"><i data-icon="speaker"></i>Баннер на паузе</h2>
+      <span id="spotFragment"></span>
+      <button class="square small" data-close aria-label="Закрыть"><i data-icon="close"></i></button>
+    </div>
+    <div class="spot-grid">
+      <div class="spot-view">
+        <div class="spot-stage" id="spotStage">
+          <div id="spotFrame">
+            <video id="spotTop" muted playsinline disablepictureinpicture></video>
+            <video id="spotBottom" muted playsinline disablepictureinpicture></video>
+            <div id="spotBox" tabindex="0" role="group" aria-label="Переместить баннер мышью или стрелками" hidden>
+              <video id="spotSample" playsinline disablepictureinpicture></video>
+              <span data-corner="nw"></span><span data-corner="ne"></span>
+              <span data-corner="sw"></span><span data-corner="se"></span>
+            </div>
+          </div>
+        </div>
+        <div class="spot-controls">
+          <button id="spotPlay" class="square small" aria-label="Прослушать и посмотреть баннер" title="Просмотр баннера (пробел)"><i data-icon="play"></i></button>
+          <input type="range" id="spotScrub" min="0" step=".01" max="6.5" value="0" aria-label="Просмотр баннера">
+          <span id="spotNow"></span>
+        </div>
+        <div class="spot-hint"><i data-icon="move"></i>Двигайте баннер и тяните за углы</div>
+      </div>
+      <div class="spot-fields">
+        <div id="spotFile">
+          <i data-icon="video"></i>
+          <div class="meta"><strong id="spotName">Выберите видео</strong><small id="spotMeta"></small></div>
+          <button class="square small" id="spotStock" title="Вернуть BeeCase" aria-label="Вернуть BeeCase" hidden><i data-icon="refresh"></i></button>
+          <button class="square small" id="spotPath" title="Открыть баннер по пути без копирования" aria-label="Открыть баннер по пути"><i data-icon="link"></i></button>
+          <button class="secondary" id="spotPick" title="Выбрать видео с компьютера"><i data-icon="folder"></i>Файл</button>
+        </div>
+        <div class="spot-section">
+          <div class="spot-line"><label for="spotAt">От начала фрагмента</label><button class="spot-link" id="spotAtCursor">По курсору</button></div>
+          <div class="spot-line">
+            <input id="spotAt" type="text" class="time" spellcheck="false" aria-label="Секунды от начала фрагмента">
+            <input type="range" min="0" step=".01" max="15" value="0" id="spotWhen" aria-label="Момент паузы">
+            <span id="spotEnd"></span>
+          </div>
+        </div>
+        <div class="spot-section spot-size">
+          <div class="spot-line">
+            <label for="spotArea">Площадь кадра</label>
+            <div class="spot-number"><input type="text" id="spotArea" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Площадь кадра в процентах"><span>%</span></div>
+            <button class="spot-link" id="spotQuarter" title="Занять четверть площади кадра">Задать 25%</button>
+          </div>
+          <div class="spot-pair">
+            <label class="spot-number"><span>Ширина</span><input id="spotWidth" type="number" min="2" title="Ширина в пикселях" inputmode="numeric"></label>
+            <button class="square small" id="spotLock" aria-label="Сохранять пропорции" aria-pressed="true"><i data-icon="lock"></i></button>
+            <label class="spot-number"><span>Высота</span><input id="spotHeight" type="number" min="2" title="Высота в пикселях" inputmode="numeric"></label>
+          </div>
+          <div class="spot-pair">
+            <label class="spot-number"><span>X</span><input id="spotX" type="number" min="0" title="Отступ слева в пикселях" inputmode="numeric"></label>
+            <button class="square small" id="spotCenter" title="По центру кадра" aria-label="По центру кадра"><i data-icon="center"></i></button>
+            <label class="spot-number"><span>Y</span><input id="spotY" type="number" min="0" title="Отступ сверху в пикселях" inputmode="numeric"></label>
+          </div>
+          <div class="spot-line spot-caption"><span id="spotCanvas"></span><span id="spotProportions"></span></div>
+          <div id="spotLimit" role="status" hidden></div>
+        </div>
+        <div class="spot-section">
+          <div class="spot-line spot-sound">
+            <label for="spotVolume">Звук баннера</label>
+            <input type="range" min="0" max="100" value="100" id="spotVolume">
+            <output id="spotVolumeValue" for="spotVolume">100%</output>
+          </div>
+          <label class="control-line spot-switch">Остановить нижнее видео<input type="checkbox" role="switch" id="spotHold"></label>
+          <label class="control-line spot-switch" id="spotAllRow">Применить ко всем фрагментам<input type="checkbox" role="switch" id="spotAll"></label>
+          <p id="spotSummary"></p>
+        </div>
+        <div class="error" id="spotError" role="alert" hidden></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="spotRemove" hidden><i data-icon="trash"></i>Удалить</button>
+      <button class="secondary" data-close>Отмена</button>
+      <button class="primary" id="spotSave" disabled><i data-icon="check"></i><span>Добавить</span></button>
+    </div>
+  </dialog>
+
+  <dialog id="pathDialog" aria-labelledby="pathHeading">
+    <form id="pathForm">
+      <div class="heading"><h2 id="pathHeading"><i data-icon="link"></i>Открыть без копирования</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <label class="field"><span id="pathLabel">Путь к файлу</span><input id="diskPath" type="text" spellcheck="false" required autocomplete="off" placeholder="C:\Видео\Ролик.mp4"></label>
+      <label id="pathAppendRow" hidden><input id="pathAppend" type="checkbox">Добавить в конец очереди</label>
+      <p>В проводнике нажмите правой кнопкой на видео и выберите «Копировать как путь». Вставьте путь сюда. Подойдёт и ссылка <b>file:///</b>.</p>
+      <div class="error" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary"><i data-icon="folder"></i>Открыть</button></div>
+    </form>
+  </dialog>
+  <dialog id="youtubeDialog">
+    <form id="urlForm">
+      <div class="heading"><h2><i data-icon="youtube"></i>Видео с YouTube</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <label class="field">Ссылка на видео<input id="url" type="text" inputmode="url" required autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"></label>
+      <label class="field">Качество<select id="youtubeQuality"><option value="1080">До 1080p · лучшее качество</option><option value="720">До 720p · меньше размер</option><option value="360">До 360p · быстрый просмотр</option></select></label>
+      <p>Файл сохранится на этом ПК в <b>data\imports</b>. Если связь прервётся, повторите загрузку с тем же качеством.</p>
+      <div class="error" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary"><i data-icon="download"></i>Загрузить</button></div>
+    </form>
+    <section id="recentFiles" hidden>
+      <h3>Уже на компьютере</h3>
+      <div id="recentList"></div>
+    </section>
+  </dialog>
+  <dialog id="splitDialog">
+    <form id="splitForm">
+      <div class="heading"><h2>Нарезка по времени</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <label class="field">Длительность фрагмента, сек.<input id="clipLength" type="number" min="1" value="30" step="1" required></label>
+      <p id="splitSummary"></p>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary"><i data-icon="scissors"></i>Разделить</button></div>
+    </form>
+  </dialog>
+  <dialog id="exportDialog">
+    <form id="exportForm">
+      <div class="heading"><h2>Экспорт видео</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <div class="export-summary"><div class="summary-poster"><canvas id="poster" width="100" height="178"></canvas></div><div><strong id="exportTitle"></strong><small id="exportInfo"></small><small id="exportCodec">MP4 · H.264</small></div></div>
+      <label class="field" id="whichWrap">Фрагменты<select id="which"></select></label>
+      <div class="field-row">
+        <label class="field">Разрешение<select id="quality"></select></label>
+        <label class="field">Частота кадров<select id="fps"><option value="30">30 кадр/с</option><option value="60">60 кадр/с</option></select></label>
+      </div>
+      <button type="button" class="folder-path" data-folder><i data-icon="folder"></i><span id="exportPath"></span></button>
+      <div class="error" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary"><i data-icon="export"></i>Начать рендер</button></div>
+    </form>
+  </dialog>
+  <dialog id="progressDialog" aria-labelledby="jobTitle">
+    <div class="heading"><h2 id="jobTitle"></h2><button class="square small" type="button" data-close aria-label="Закрыть" hidden><i data-icon="close"></i></button></div>
+    <div id="progressBody"><div class="progress-label"><span id="jobMessage"></span><strong id="percent"></strong></div><progress id="progress" max="100"></progress></div>
+    <div id="jobResult"></div>
+    <div class="actions"><button id="cancel" class="secondary">Отменить</button><button class="secondary" id="jobDone" data-close hidden>Закрыть</button><button id="retryDownload" class="primary" hidden><i data-icon="refresh"></i>Повторить</button><button class="primary" id="openResult" data-folder hidden><i data-icon="folder"></i>Открыть папку</button></div>
+  </dialog>
+  <dialog id="confirmDialog">
+    <div class="heading"><h2 id="confirmTitle"></h2></div>
+    <p id="confirmText"></p>
+    <div class="actions"><button class="secondary" data-close>Отмена</button><button class="primary" id="confirmAction">Продолжить</button></div>
+  </dialog>
+  <dialog id="helpDialog">
+    <div class="heading"><h2>Управление</h2><button class="square small" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+    <div class="help-row">Воспроизведение и пауза<kbd>Пробел</kbd></div>
+    <div class="help-row">На один кадр назад или вперёд<span><kbd>←</kbd> <kbd>→</kbd></span></div>
+    <div class="help-row">Перемотка на 5 секунд<span><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></span></div>
+    <div class="help-row">Перейти ко времени<kbd>G</kbd></div>
+    <div class="help-row">Баннер на паузе<kbd>B</kbd></div>
+    <div class="help-row">Субтитры по речи<kbd>C</kbd></div>
+    <div class="help-row">Надписи с таймером<kbd>T</kbd></div>
+    <div class="help-row">Начало и конец по курсору<span><kbd>I</kbd> <kbd>O</kbd></span></div>
+    <div class="help-row">К границам фрагмента<span><kbd>Home</kbd> <kbd>End</kbd></span></div>
+    <div class="help-row">Во весь экран<kbd>F</kbd></div>
+    <div class="help-row">Отменить изменение<span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></div>
+    <p>Для кадрирования выберите «Заполнить» и двигайте видео в окне просмотра. Двойной щелчок вернёт его в центр.</p>
+    <p>Потяните края выделения или введите время в секундах либо в формате чч:мм:сс.сс. Для поиска следующего момента нажмите на шкалу за пределами выделения и включите просмотр.</p>
+    <p>Колесо мыши меняет масштаб шкалы. С зажатым Shift оно прокручивает её по горизонтали.</p>
+    <p>Для рекламной паузы нажмите «Баннер». Введите площадь в процентах или размер в пикселях. По жёлтой метке на шкале можно посмотреть вставку. Перетащите её, чтобы изменить время.</p>
+    <div class="actions"><button id="loadDemos" class="secondary">Открыть пример</button><button class="primary" data-close>Понятно</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

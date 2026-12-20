@@ -1,0 +1,130 @@
+:root { --gold:#ffca76 }
+#spotButton { margin-left:9px; height:38px; border-radius:9px; gap:8px; padding:0 15px; font-size:14px }
+#spotButton .icon, #spotHeading .icon, .clip-row.with-spot .clip-content>.icon { color:var(--gold) }
+#spotButton.set { color:var(--gold); border-color:#795c35; background:#392e22 }
+#spotButton.set:hover { background:#52412d }
+#export { margin-left:4px }
+#insertVideo { position:absolute; z-index:2; background:black; cursor:pointer; display:block; object-fit:fill }
+#frame.in-pause #divide { visibility:hidden }
+#spotClock, .spot-line, .spot-controls, .spot-hint, #spotFile, .spot-number { display:flex; align-items:center; gap:11px }
+#spotClock { color:var(--gold); gap:5px; background:#31291f; border-radius:8px; padding:2px 3px; margin-left:8px; height:31px }
+#spotClock .icon { width:16px; height:16px }
+#spotClock button { color:inherit; width:24px; height:25px; border-radius:5px }
+#spotSeek { --thumb:var(--gold); --bar:#64503a; width:69px }
+#spotLeft { min-width:38px; font-size:12px; text-align:center; font-variant-numeric:tabular-nums }
+#spotMarker { position:absolute; top:var(--ruler); bottom:0; border-left:2px dashed var(--gold); z-index:2; pointer-events:none; margin-left:-1px }
+#spotPoint { position:absolute; z-index:1; top:calc((var(--row) - 23px) / 2); left:0; height:23px; color:#34220c;
+  background:var(--gold); font-size:11.5px; padding:0 8px; gap:5px; border-radius:4px 7px 7px 4px; font-weight:650;
+  box-shadow:0 1px 5px #0005; cursor:ew-resize; pointer-events:auto; touch-action:none }
+#spotPoint .icon { width:14px; height:14px; stroke-width:2 }
+#spotPoint:hover { background:#ffdfaa }
+#spotMarker.to-left #spotPoint { left:auto; right:2px; border-radius:7px 4px 4px 7px }
+
+#spotDialog { padding:0; width:min(896px,96vw); max-width:none; max-height:96dvh; background:#1e1e25; overscroll-behavior:contain }
+#spotDialog .heading { padding:17px 24px; margin:0; gap:14px; border-bottom:1px solid #34343f }
+#spotDialog .heading .small { margin-left:auto }
+#spotFragment { color:#bdbcc9; font-size:12px; font-weight:500; background:#2e2e38; border-radius:7px; padding:4px 9px }
+.spot-grid { display:grid; grid-template-columns: minmax(0,1.08fr) minmax(355px,1fr) }
+.spot-view { display:grid; grid-template-rows:minmax(0,1fr) auto auto; min-height:0; min-width:0; padding:15px 20px 17px;
+  background-color:#121217; background-image:radial-gradient(circle,#ffffff0f .9px,transparent 1px);background-size:16px 16px }
+.spot-stage { position:relative; min-height:338px; min-width:0 }
+#spotFrame { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#000; box-shadow:0 0 0 1px #ffffff25,0 13px 35px #0005 }
+#spotFrame video { display:block; width:100%; pointer-events:none; background:#000 }
+#spotBox { position:absolute; z-index:2; outline:2px solid var(--gold); cursor:grab; touch-action:none; background:#151315 }
+#spotBox.dragging { cursor:grabbing }
+#spotBox:focus-visible { outline-offset:0; box-shadow:0 0 0 4px #ffca764d }
+#spotSample { height:100%; object-fit:fill }
+#spotFrame.axis-x:after,#spotFrame.axis-y:before { content:''; position:absolute; z-index:3; pointer-events:none; opacity:.82 }
+#spotFrame.axis-x:after { left:50%; top:0; bottom:0; border-left:1px dashed #ffeccf }
+#spotFrame.axis-y:before { top:50%; left:0; right:0; border-top:1px dashed #ffeccf }
+[data-corner] { width:23px; height:23px; position:absolute; display:grid; place-items:center; touch-action:none }
+[data-corner]:after { content:''; background:white; border:1px solid #916433; box-shadow:0 1px 3px #0006; border-radius:3px; width:9px; height:9px }
+[data-corner^=n] { top:-12px }
+[data-corner^=s] { bottom:-12px }
+[data-corner$=w] { left:-12px }
+[data-corner$=e] { right:-12px }
+[data-corner=nw],[data-corner=se] { cursor:nwse-resize }
+[data-corner=sw],[data-corner=ne] { cursor:nesw-resize }
+#spotBox.tiny [data-corner]:not([data-corner=se]) { display:none }
+#spotBox.tiny [data-corner=se] { right:-21px; bottom:-21px }
+.spot-controls { padding:6px 6px 0; gap:11px }
+#spotPlay { color:#f4f3fc; background:#303038; border-radius:50% }
+#spotPlay .icon { width:15px; height:15px }
+#spotPlay:hover { background:#464652 }
+#spotNow,#spotEnd { white-space:nowrap; font-size:12px; color:#b8b8c5; font-variant-numeric:tabular-nums }
+.spot-hint { font-size:12px; color:#aaa9ba; justify-content:center; gap:6px; padding-top:11px }
+.spot-hint .icon { width:15px; height:15px }
+.spot-fields { padding:20px 23px 16px; border-left:1px solid #34343e; min-width:0; font-size:13px }
+#spotFile { background:#292930; border:1px solid #373740; border-radius:10px; padding:10px 11px; gap:10px }
+#spotFile.drop-active { border-color:var(--accent); background:#362b51 }
+#spotFile > .icon { width:23px; height:23px; color:var(--gold) }
+#spotFile .meta { margin-right:auto; min-width:0 }
+#spotFile .meta strong { font-size:13.5px }
+#spotFile .meta small { font-size:12px; margin-top:1px; color:#b2b1c1 }
+#spotPick { height:31px; font-size:12.5px; padding:0 10px; gap:6px; background:#36363f; border-color:#45454d; flex:none }
+#spotPick:hover { background:#484853 }
+.spot-section { display:grid; margin-top:18px; gap:11px; color:#e0dfe9 }
+.spot-section + .spot-section { border-top:1px solid #34343e; padding-top:17px }
+.spot-line { justify-content:space-between; min-height:22px }
+.spot-line label { flex:none }
+#spotDialog .spot-link { color:var(--accent); padding:4px 6px; margin-right:-5px; font-size:12.5px; font-weight:510 }
+#spotDialog input[type=range] { height:16px; background:transparent; padding:0; border:0; flex:1; min-width:30px }
+#spotDialog #spotAt { width:103px; height:34px; font-variant-numeric:tabular-nums; font-size:13px; padding:0 7px; flex:none }
+#spotDialog #spotAt.long { width:116px }
+.spot-pair { display:grid; grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr); align-items:center; gap:8px }
+#spotDialog .spot-number { color:#aaaabb; background:#15151b; height:35px; border:1px solid #383842; border-radius:8px; padding:0 10px; gap:7px; font-size:12px; cursor:text }
+#spotDialog .spot-number:focus-within { border-color:var(--accent) }
+#spotDialog .spot-number input { border:none; padding:0; height:31px; text-align:right; font-size:13.5px; font-weight:500; font-variant-numeric:tabular-nums; background:transparent; outline:none; appearance:textfield }
+#spotDialog input[type=number]::-webkit-inner-spin-button { appearance:none }
+#spotDialog .spot-line .spot-number { margin-right:auto; width:83px; padding-inline:8px }
+#spotLock[aria-pressed=true] { color:var(--accent); background:#352e49 }
+.spot-caption { color:#a4a4b3; font-size:11.5px; min-height:15px }
+#spotLimit { color:var(--gold); font-size:12px }
+.spot-sound { gap:16px }
+#spotVolumeValue { color:var(--accent); min-width:36px; text-align:right; white-space:nowrap; font-size:12.5px; font-weight:550 }
+#spotDialog .spot-switch { font-size:13px; color:#e0dfe9; cursor:pointer }
+#spotSummary { margin:2px 0 0; font-size:12px; line-height:1.55; color:#b6b5c5; min-height:36px }
+#spotDialog .actions { margin:0; border-top:1px solid #34343f; padding:16px 23px }
+#spotDialog #spotRemove { color:#ffa3a2; margin-right:auto; font-size:13px; padding:0 7px }
+#spotDialog #spotRemove .icon { width:16px }
+@media (max-height:785px) and (min-width:701px) {
+  #spotDialog .heading {padding-block:11px}
+  #spotDialog .actions {padding-block:11px}
+  .spot-fields {padding:14px 20px 12px}
+  .spot-section {gap:8px;margin-top:12px}
+  .spot-section + .spot-section {padding-top:12px}
+  .spot-view {padding:10px 18px 12px}
+  .spot-stage {min-height:290px}
+}
+@media (max-width:960px) {
+  #spotButton {height:34px;margin-left:4px;padding:0 11px;font-size:13px}
+}
+@media (max-width:700px) {
+  #spotButton {gap:5px; padding:0 9px}
+  #spotDialog {width:min(480px,97vw)}
+  .spot-grid {display:block}
+  #spotDialog .heading {padding:12px 16px;gap:8px}
+  #spotDialog h2 {font-size:16px;gap:6px}
+  #spotFragment {font-size:11px;padding:4px 5px}
+  .spot-fields {border:0;padding:14px 17px}
+  .spot-view {padding:6px 12px 10px}
+  .spot-stage {min-height:clamp(280px,42svh,410px)}
+  .spot-hint {padding-top:7px}
+  #spotDialog .actions {padding:11px 12px;gap:6px}
+  #spotDialog .actions button {padding:0 10px;font-size:13px}
+  #spotDialog #spotRemove {padding:0 4px;gap:4px}
+  #spotClock {margin-left:1px;gap:3px}
+  #spotSeek {width:57px}
+}
+@media (max-width:485px) {
+  .app-actions [data-folder] {display:none}
+  .app-actions {gap:1px}
+  .spot-pair {gap:4px}
+  #spotDialog .spot-number {padding:0 7px;gap:2px}
+  .spot-line {gap:6px}
+}
+@media (max-width:355px) {
+  #spotButton .icon,#spotRemove .icon,#spotFragment {display:none}
+  .spot-fields {padding-inline:10px}
+  .spot-caption {font-size:10px}
+}

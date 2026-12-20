@@ -1,0 +1,8 @@
+/bin/
+/.work/
+/data/
+/exports/
+/tools/speech/
+__pycache__/
+*.pyc
+*.partial.mp4
