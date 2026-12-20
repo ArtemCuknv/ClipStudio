@@ -7,6 +7,13 @@ const numberFields = {spotArea:'area',spotWidth:'width',spotHeight:'height',spot
 const secs = n=>String(round(n)).replace('.',',')+' с'
 const empty = video=>{ video.pause();video.removeAttribute('src');video.load() }
 
+export function bannerDraft(clip,cursor) {
+  if (clip.banner) return {...clip.banner}
+  const length=clip.end-clip.start
+  const at=cursor>.001 && cursor<length-.001 ? cursor : length/2
+  return {at:Math.min(round(at),length),area:.25,x:.5,y:.5,lock:true,volume:100,pauseBottom:true}
+}
+
 export class PauseEditor {
   constructor(app) {
     this.app=app
@@ -28,8 +35,7 @@ export class PauseEditor {
     if (this.app.busy || !this.clip || this.dialog.open) return
     this.app.player.pause()
     const b=this.clip.banner
-    const at=this.cursor>.001 && this.cursor<this.length-.001 ? this.cursor : this.length/2
-    this.draft=b?{...b}:{at:Math.min(round(at),this.length),area:.25,x:.5,y:.5,lock:true,volume:100,pauseBottom:false}
+    this.draft=bannerDraft(this.clip,this.cursor)
     this.item=null
     this.dialog.querySelector('#spotSave span').textContent=b?'Сохранить':'Добавить'
     $('spotFragment').textContent='Фрагмент '+pad(this.app.state.active+1)

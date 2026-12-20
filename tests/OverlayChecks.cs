@@ -53,7 +53,7 @@ namespace ClipStudio
             var main=Solid(lib,"black",30,3,"320x180");
             var a=Solid(lib,"red",30,.3,"240x180");
             var b=Solid(lib,"blue",25,.2,"180x240");
-            var insert=new Banner {id=b.id,at=.2,box=new BannerBox{x=60,y=310,width=210,height=80}};
+            var insert=new Banner {id=b.id,at=.2,pauseBottom=false,box=new BannerBox{x=60,y=310,width=210,height=80}};
             var title = new TextLayer {start=.1,end=.5,x=50,y=13,font=40,color="#ff0000",
                 colors=new[]{null,"#00ff00"},rows=new[]{"ТЕСТ ТЕСТ"},outline=true};
             var part=new Segment {number=1,start=.1,end=1.1,texts=new[]{title},banner=insert};

@@ -3,6 +3,7 @@ import {adjustLower,endOf,lowerIndex,lowerLength,lowerPosition,lowerTime,
   onePass,placeLower,recutLower,restoreLower,snapLower,splitLower,swapLower,visibleLower} from '../web/lower.js'
 import {defaults,makeClips} from '../web/core.js'
 import {forExport} from '../web/placement.js'
+import {bannerDraft} from '../web/pause.js'
 
 function eq(actual,expected) {
   const json=x=>JSON.stringify(x,(_,v)=>typeof v==='number'?Math.round(v*1e6)/1e6:v)
@@ -147,7 +148,35 @@ Deno.test('Reordering neighbours retains both source cuts and the space between 
   eq(swapLower(clip.lower,2,1),null)
 })
 
-Deno.test('Banner time maps in both directions and freezes only when requested',()=>{
+Deno.test('A new banner holds the same lower cut through playback, seeking and export',()=>{
+  const c={...clip,banner:{...bannerDraft(clip,5.5),id:'demo-banner',duration:6.5,aspect:16/9}}
+  eq(c.banner.pauseBottom,true)
+  eq(lowerLength(c),30)
+  for (const t of [0,3,6.49,1]) eq(at(lowerTime(c,10.5,true,false,t),c),['a',7.5])
+  eq(at(lowerTime(c,10.5,false,true),c),['a',7.5])
+  eq(at(lowerTime(c,11,false,true),c),['b',0])
+  const out=forExport(c,{width:720,height:1280})
+  eq(out.banner.pauseBottom,true)
+  eq(out.lower,c.lower)
+})
+
+Deno.test('Old banners pause by default once, keeping manual cuts and later switch changes',()=>{
+  const project={clips:[
+    {...clip,banner:{at:2,duration:5,pauseBottom:false}},
+    {start:0,end:3,banner:{at:1,duration:5}}
+  ]}
+  restoreLower(project,files)
+  eq(project.clips.map(c=>c.banner.pauseBottom),[true,true])
+  eq(project.clips[0].lower,clip.lower)
+  eq(project.clips[1].lower,[piece('a',0,3)])
+  project.clips[0].banner.pauseBottom=false
+  const saved=structuredClone(project)
+  restoreLower(saved,files)
+  eq(bannerDraft(saved.clips[0],0).pauseBottom,false)
+  eq(lowerLength(saved.clips[0]),35)
+})
+
+Deno.test('Banner time maps in both directions when lower playback is enabled',()=>{
   const moving={...clip,banner:{at:2,duration:5,pauseBottom:false}}
   eq(lowerLength(moving),35)
   eq(lowerTime(moving,7,true,false,3),5)

@@ -47,7 +47,11 @@ export function onePass(items,offset,length) {
 // Consume the old list just once across the remaining exported fragments.
 export function restoreLower(state,items) {
   let offset=Number.isFinite(state.offset)?Math.max(0,state.offset):0
+  // Old projects saved false even when the switch was never touched.
+  // Migrate once so a later choice to keep playing survives reload and undo.
+  const legacy=(state.version??1)<2
   for (const clip of state.clips) {
+    if (clip.banner && (legacy || clip.banner.pauseBottom==null)) clip.banner.pauseBottom=true
     if (!Array.isArray(clip.lower)) {
       if (Array.isArray(clip.savedLower)) clip.lower=clip.savedLower
       else {
@@ -58,6 +62,7 @@ export function restoreLower(state,items) {
     }
     delete clip.savedLower
   }
+  if (legacy) state.version=2
   delete state.loop
   delete state.offset
 }

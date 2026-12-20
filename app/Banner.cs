@@ -15,6 +15,8 @@ namespace ClipStudio
     // while the rectangle is measured in pixels of the selected output.
     internal sealed class Banner
     {
+        public Banner() { pauseBottom = true; }
+
         public string id { get; set; }
         public double at { get; set; }
         public int volume { get; set; }

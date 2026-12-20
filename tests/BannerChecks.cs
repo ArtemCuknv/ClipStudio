@@ -37,6 +37,8 @@ namespace ClipStudio
         // A white rectangle of exactly 18 frames makes both time and bounds testable.
         public static void Run(Library library)
         {
+            Require(Util.Parse<Banner>("{}").pauseBottom && !Util.Parse<Banner>("{\"pauseBottom\":false}").pauseBottom,
+                "A banner should pause both videos unless lower playback is explicitly enabled");
             string ramp = Path.Combine(Util.Data, "ramp.mp4");
             string white = Path.Combine(Util.Data, "white.mp4");
             FF("-f", "lavfi", "-i", "nullsrc=s=180x180:r=30:d=2,geq=lum=24+3*N:cb=128:cr=128",
