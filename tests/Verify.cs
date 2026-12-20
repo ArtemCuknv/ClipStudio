@@ -75,6 +75,7 @@ namespace ClipStudio
 
         public static int Main(string[] args)
         {
+            if (args.Length==2 && args[0]=="--update-probe") return UpdateChecks.Probe(args[1]);
             bool created = false;
             try
             {
@@ -136,6 +137,7 @@ namespace ClipStudio
                 BannerChecks.Run(library);
                 OverlayChecks.Run(library,top,bottom);
                 ManualChecks.Run(library);
+                UpdateChecks.Verify(Path.GetFullPath(Path.Combine(args[0],"..","..")));
                 return 0;
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }

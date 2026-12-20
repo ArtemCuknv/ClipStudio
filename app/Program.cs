@@ -58,6 +58,39 @@ namespace ClipStudio
             }
         }
 
+        private static bool ConfirmUpdate()
+        {
+            return MessageBox.Show("Доступна новая версия ClipStudio. Установить перед запуском?",
+                "Обновление ClipStudio",MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information)==DialogResult.Yes;
+        }
+
+        private static void UpdateFailed(string reason)
+        {
+            MessageBox.Show(reason+"\n\nОткроется текущая версия.","Обновление ClipStudio",
+                MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+
+        private static void Serve(int port, bool test, bool background, EventWaitHandle reopen)
+        {
+            Server server = null;
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                server = new Server();
+                try { server.Start(port + attempt); break; }
+                catch (HttpListenerException)
+                {
+                    server.Dispose();
+                    if (test || attempt == 11) throw;
+                }
+            }
+            using (server)
+            {
+                if (test) Thread.Sleep(Timeout.Infinite);
+                else Tray(server, reopen, !background);
+            }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -76,29 +109,24 @@ namespace ClipStudio
                 using (var sha = SHA256.Create())
                     name = @"Local\ClipStudio-" + BitConverter.ToString(sha.ComputeHash(Util.Utf8.GetBytes(Util.Root.ToLowerInvariant())), 0, 10);
                 if (test) name += "-test-" + args[0].Substring(7);
+                bool background=Array.IndexOf(args,"--background")>=0;
                 bool first;
                 using (var guard = new Mutex(true, name, out first))
                 using (var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, name + "-open"))
                 {
                     if (!first) { reopen.Set(); return 0; }
-                    int port = test ? Int32.Parse(args[0].Substring(7)) : 17854;
-                    Server server = null;
-                    for (int attempt = 0; attempt < 12; attempt++)
+                    if (test || Array.IndexOf(args,"--updated")>=0 || !GitUpdate.OnStartup(ConfirmUpdate,UpdateFailed))
                     {
-                        server = new Server();
-                        try { server.Start(port + attempt); break; }
-                        catch (HttpListenerException)
-                        {
-                            server.Dispose();
-                            if (test || attempt == 11) throw;
-                        }
-                    }
-                    using (server)
-                    {
-                        if (test) Thread.Sleep(Timeout.Infinite);
-                        else Tray(server, reopen, Array.IndexOf(args,"--background")<0);
+                        Serve(test ? Int32.Parse(args[0].Substring(7)) : 17854,test,background,reopen);
+                        return 0;
                     }
                 }
+                // Release the single-instance mutex before starting the new binary.
+                Process.Start(new ProcessStartInfo {
+                    FileName=Path.Combine(Util.Root,"bin","ClipStudio.exe"),
+                    WorkingDirectory=Util.Root, UseShellExecute=false, CreateNoWindow=true,
+                    Arguments=background?"--updated --background":"--updated"
+                });
                 return 0;
             }
             catch (Exception ex)
