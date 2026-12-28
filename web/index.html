@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/pause.css">
   <link rel="stylesheet" href="/captions.css">
   <link rel="stylesheet" href="/queue.css">
+  <link rel="stylesheet" href="/series.css">
   <link rel="stylesheet" href="/lower.css">
   <script type="module" src="/editor.js"></script>
 </head>
@@ -51,6 +52,7 @@
             <button data-pick="top" class="secondary"><i data-icon="folder"></i><span>Файл</span></button>
             <button id="youtube" class="secondary"><i data-icon="youtube"></i>YouTube</button>
           </div>
+          <button id="manyVideos" class="secondary"><i data-icon="queue"></i>Серия из файлов</button>
         </div>
         <div class="source" data-source="bottom">
           <div class="source-heading"><h3><i data-icon="bottom"></i>Нижнее видео</h3><button data-path="bottom" title="Открыть нижнее видео по пути без копирования"><i data-icon="link"></i>Путь</button></div>
@@ -69,6 +71,7 @@
             <button data-pick="bottom" class="secondary" title="Выбрать одно или несколько видео вместо текущих"><i data-icon="folder"></i><span>Выбрать файлы</span></button>
             <button id="queueAdd" class="secondary" title="Добавить файлы для монтажа"><i data-icon="plus"></i>Добавить</button>
           </div>
+          <div id="batchTools"><button class="secondary" id="generateVideo" type="button">Анимации</button><button id="batchOpen" class="secondary" type="button" title="Экспортировать фрагмент с разными нижними видео" hidden>Варианты</button></div>
         </div>
       </section>
       <section class="clips">
@@ -456,12 +459,67 @@
       <div id="recentList"></div>
     </section>
   </dialog>
+  <dialog id="animationDialog" aria-labelledby="animationTitle">
+    <form id="animationForm">
+      <div class="heading"><h2 id="animationTitle">Анимации для нижней дорожки</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <div class="scenes">
+        <label><input type="radio" name="scene" value="rings" checked><span><b>◎</b>Кольца</span></label>
+        <label><input type="radio" name="scene" value="marbles"><span><b>∴</b>Шарики</span></label>
+        <label><input type="radio" name="scene" value="plinko"><span><b>⠿</b>Плинко</span></label>
+        <label><input type="radio" name="scene" value="blocks"><span><b>▦</b>Блоки</span></label>
+      </div>
+      <div class="field-row">
+        <label class="field">Видео в серии<input name="count" type="number" min="1" max="30" value="1" required></label>
+        <label class="field">Размер кадра<select name="size"><option value="540">540 × 540</option><option value="720" selected>720 × 720</option><option value="1080">1080 × 1080</option></select></label>
+        <label class="field" data-scene="rings">Колец<input name="ringCount" type="number" min="1" max="9999" value="739" required></label>
+        <label class="field" data-scene="marbles">Шариков в начале<input name="ballCount" type="number" min="1" max="180" value="1" required></label>
+        <label class="field" data-scene="plinko">Рядов<input name="rows" type="number" min="7" max="12" value="10" required></label>
+        <label class="field" data-scene="plinko">Всего шариков<input name="drops" type="number" min="33" max="330" value="297" required></label>
+        <label class="field" data-scene="blocks">Блоков по стороне<input name="grid" type="number" min="12" max="30" value="21" required></label>
+        <label class="field" data-scene="blocks">Шаров в начале<input name="orbs" type="number" min="1" max="9" value="1" required></label>
+        <label class="field" data-scene="marbles plinko blocks">Длительность, с<input name="seconds" type="number" min="1" max="60" value="10" required></label>
+        <label class="field">Первый вариант<input name="seed" placeholder="Случайный" type="number" min="0" max="999999999"></label>
+      </div>
+      <p id="animationHint"></p>
+      <label class="field">После генерации<select name="action"><option value="add">Добавить в нижние исходники</option><option value="export">Экспортировать фрагмент с каждым вариантом</option></select></label>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary">Создать</button></div>
+    </form>
+  </dialog>
+  <dialog id="manyDialog" aria-labelledby="manyTitle">
+    <form id="manyForm">
+      <div class="heading"><h2 id="manyTitle">Серия из файлов</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <p>Каждый верхний файл целиком станет отдельным MP4. Кадрирование, громкость и пропорции берутся из проекта. Текст, субтитры и баннеры не переносятся.</p>
+      <button id="manyPick" class="secondary" type="button"><i data-icon="folder"></i>Выбрать видео</button>
+      <ol id="manyList"></ol>
+      <label class="field">Нижняя дорожка<select name="mode"><option value="rotate">По одному из списка с повтором</option><option value="sequence">Все подряд по одному разу</option><option value="empty">Оставить пустой</option></select></label>
+      <div class="field-row">
+        <label class="field">Ширина<select name="width"><option>1080</option><option>720</option><option>540</option></select></label>
+        <label class="field">Частота кадров<select name="fps"><option>30</option><option>60</option></select></label>
+      </div>
+      <p id="manyHint" aria-live="polite"></p>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary" disabled>Экспортировать</button></div>
+    </form>
+  </dialog>
   <dialog id="splitDialog">
     <form id="splitForm">
       <div class="heading"><h2>Нарезка по времени</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
       <label class="field">Длительность фрагмента, сек.<input id="clipLength" type="number" min="1" value="30" step="1" required></label>
       <p id="splitSummary"></p>
       <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary"><i data-icon="scissors"></i>Разделить</button></div>
+    </form>
+  </dialog>
+  <dialog id="batchDialog">
+    <form id="batchForm">
+      <div class="heading"><h2>Варианты из очереди</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
+      <p>Для каждого исходника создаётся отдельный файл с повтором нижнего видео. Текст и баннеры текущего фрагмента сохраняются.</p>
+      <div class="field-row">
+          <label class="field">Нижние видео<button type="button" class="secondary" id="batchAll">Снять выбор</button></label>
+        <label class="field">Длительность, с<input id="batchDuration" type="number" min="0.1" step="any" required></label>
+      </div>
+      <p id="batchSummary" aria-live="polite"></p>
+      <ol id="batchPreview"></ol>
+      <div class="error" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="secondary" data-close>Отмена</button><button type="submit" class="primary">К экспорту</button></div>
     </form>
   </dialog>
   <dialog id="exportDialog">

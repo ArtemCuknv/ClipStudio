@@ -47,6 +47,7 @@ class Studio {
     if (this.session.job) {
       const item = await this.dialogs.follow(this.session.job)
       if (item && this.session.job.kind === 'youtube') await this.replace('top',item)
+      if (item && this.session.job.kind === 'generate') await this.queue.add([item],this.queue.canAppend)
       if (item && this.session.job.kind === 'speech') this.captions.accept(item)
     }
     if (location.hash.startsWith('#video=')) await this.openDownloadLink()

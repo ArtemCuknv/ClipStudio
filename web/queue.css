@@ -1,6 +1,15 @@
 #queueAdd {background:#213835;border-color:#325750;color:#a0e9dc}
 #queueAdd:hover:not(:disabled) {background:#2b4c46}
 #queueAdd .icon {color:inherit}
+#batchTools {display:flex;gap:7px;margin-top:8px}
+#batchTools button {min-width:0;flex:1;font-size:12px;padding-inline:8px}
+#batchDialog {width:min(520px,calc(100vw - 28px))}
+#batchDialog p {color:var(--weak);font-size:13px;line-height:1.45}
+#batchPreview {max-height:180px;overflow:auto;padding-left:28px;color:#dedee6;font-size:12px;font-variant-numeric:tabular-nums}
+#batchPreview li {padding:3px 0}
+#batchPreview label {display:flex;align-items:center;gap:8px;cursor:pointer;overflow-wrap:anywhere;padding-block:4px}
+#batchPreview input {accent-color:var(--mint);flex:none}
+#batchAll {height:40px}
 #queueBox {margin:9px 0 11px}
 .queue-info {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--weak);font-variant-numeric:tabular-nums;margin:0 0 6px}
 #queueNow {color:var(--mint)}

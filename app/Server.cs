@@ -14,6 +14,7 @@ namespace ClipStudio
         private readonly HttpListener listener = new HttpListener();
         private readonly string key = Util.Id();
         private readonly Library library = new Library();
+        private readonly RingsGenerator generator;
         public readonly Jobs Jobs = new Jobs();
         public string Origin { get; private set; }
         public string Address { get { return Origin + "/"; } }
@@ -24,6 +25,8 @@ namespace ClipStudio
             public string path { get; set; }
             public int quality { get; set; }
         }
+
+        public Server() { generator = new RingsGenerator(library); }
 
         public void Start(int port)
         {
@@ -156,6 +159,11 @@ namespace ClipStudio
                 speech.Validate(library);
                 return Jobs.Submit("speech",speech.Execute);
             }
+            if (path == "/api/generate")
+            {
+                var request = Util.Parse<GenerateRequest>(json);
+                return Jobs.Submit("generate", job => generator.Execute(job, request));
+            }
             var p = Util.Parse<Parameter>(json) ?? new Parameter();
             switch (path)
             {
@@ -196,7 +204,7 @@ namespace ClipStudio
             if (path == "/api/session")
             {
                 var job = Jobs.Current;
-                Json(res, new { key, youtube = Binaries.Ytdlp != null, speech=Speech.Available, manualLower=true, emptyLower=true,
+                Json(res, new { key, youtube = Binaries.Ytdlp != null, speech=Speech.Available, generate=true, manualLower=true, emptyLower=true,
                     folder = Util.Exports, job = job != null && job.Running ? job.Snapshot() : null });
                 return;
             }

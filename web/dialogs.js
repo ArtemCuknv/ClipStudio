@@ -3,6 +3,7 @@ import { icon } from './icons.js'
 import { clipLength, forExport } from './placement.js'
 import { compileCaptions, compileTexts } from './words.js'
 import { recutLower } from './lower.js'
+import { bindSeries } from './series.js'
 
 function open(dialog) {
   const err = dialog.querySelector('.error')
@@ -179,6 +180,7 @@ export class Dialogs {
   }
   done(title,message,files=[]) {
     this.active = false
+    open(this.progress)
     $('retryDownload').hidden = true
     $('jobTitle').textContent = title
     $('progressBody').hidden = $('cancel').hidden = true
@@ -216,8 +218,8 @@ export class Dialogs {
       return null
     } finally { this.active = false }
   }
-  async follow(job) {
-    const title = {render:'Экспорт видео',youtube:'Загрузка с YouTube',preview:'Предпросмотр',speech:'Распознаём речь на этом ПК'}[job.kind]
+  async follow(job,series=null) {
+    const title = series?.title || {generate:'Создание анимации',render:'Экспорт видео',youtube:'Загрузка с YouTube',preview:'Предпросмотр',speech:'Распознаём речь на этом ПК'}[job.kind]
     this.begin(title,job.message)
     $('cancel').onclick = async () => {
       $('cancel').disabled = true
@@ -227,10 +229,12 @@ export class Dialogs {
     try {
       while (job.status === 'running') {
         $('jobMessage').textContent = job.message
-        this.percent(job.progress)
+        const skip=series?.uploadShare||0
+        this.percent(series ? (series.index*100+skip*100+(1-skip)*job.progress)/series.total : job.progress)
         await wait(380)
         job = await api.request('job/' + job.id)
       }
+      if (series) return job
       if (job.status === 'error') {
         this.done('Не удалось завершить',job.message,job.files)
         $('retryDownload').hidden=job.kind!=='youtube'||!this.lastDownload
@@ -247,11 +251,13 @@ export class Dialogs {
       } else this.progress.close()
       return job.result
     } catch (e) {
+      if (series) throw e
       this.done('Нет связи с редактором',e.message)
       return null
     } finally { this.active = false }
   }
   chosen() {
+    if (this.variants) return this.variants.map((clip,i)=>({...clip,number:i+1}))
     const state = this.app.state
     return state.clips.map((clip,i) => ({...clip,number:i+1})).filter(c => $('which').value==='all' || c.number===state.active+1)
   }
@@ -262,11 +268,12 @@ export class Dialogs {
     $('exportInfo').textContent = this.app.state.ratio+'  ·  '+time(dur)+'  ·  '+(clips.length>1 ? 'Файлов: '+clips.length : '1 файл')
     $('exportCodec').textContent = 'MP4 · H.264'+(count?'  ·  '+(clips.length===1?'С баннером':'С баннером '+count+' из '+clips.length):'')
   }
-  showExport() {
+  showExport(variants=null) {
     const app = this.app, s = app.state
     if (!app.media.top || !app.clip) return toast('Сначала добавьте верхнее видео.')
     app.player.pause()
-    $('exportTitle').textContent = s.title
+    this.variants = variants
+    $('exportTitle').textContent = variants ? s.title+' · Варианты' : s.title
     $('exportPath').textContent = app.session.folder
     $('exportPath').title = app.session.folder
     $('quality').replaceChildren()
@@ -278,7 +285,7 @@ export class Dialogs {
     $('fps').value = s.fps
     $('which').replaceChildren(new Option('Фрагмент '+pad(s.active+1),'one'),new Option('Все по отдельности ('+s.clips.length+')','all'))
     $('which').value = s.clips.length>1 ? 'all' : 'one'
-    $('whichWrap').hidden = s.clips.length < 2
+    $('whichWrap').hidden = !!variants || s.clips.length < 2
     app.player.poster()
     this.exportSummary()
     open($('exportDialog'))
@@ -296,6 +303,7 @@ export class Dialogs {
 
   bind() {
     const app = this.app
+    bindSeries(app,this)
     for (const button of all('[data-close]')) button.onclick = () => button.closest('dialog').close()
     for (const button of all('[data-folder]')) button.onclick = () => api.request('folder',{}).catch(e=>toast(e.message))
     for (const dialog of all('dialog')) {

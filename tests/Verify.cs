@@ -90,6 +90,7 @@ namespace ClipStudio
                 Check(Import.YoutubeId("https://youtube.com/watch?a=b&v=AbC_1234-56&list=some") == "AbC_1234-56", "Single video, no playlist");
                 Reject(() => Import.YoutubeId("https://youtube.com.example.org/watch?v=AbC_1234-56"), "Foreign link rejected");
                 var library = new Library();
+                if (args[0]=="--rings-check") { RingsChecks.Run(library); return 0; }
                 var top = library.Register(Path.Combine(args[0], "mountains.mp4"), null);
                 var bottom = library.Register(Path.Combine(args[0], "neon.mp4"), null);
                 Check(top.audio != null && bottom.audio == null, "Audio selection");
@@ -137,6 +138,7 @@ namespace ClipStudio
                 BannerChecks.Run(library);
                 OverlayChecks.Run(library,top,bottom);
                 ManualChecks.Run(library);
+                RingsChecks.Run(library);
                 UpdateChecks.Verify(Path.GetFullPath(Path.Combine(args[0],"..","..")));
                 return 0;
             }

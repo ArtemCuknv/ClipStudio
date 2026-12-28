@@ -17,6 +17,7 @@ namespace ClipStudio
         private string status = "running", message = "Подготовка…";
         private double progress;
         private bool cancel;
+        private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
         private object result;
         private readonly List<string> files = new List<string>();
         private Process child;
@@ -31,6 +32,7 @@ namespace ClipStudio
 
         public Job(string kind) { Kind = kind; }
         public bool Running { get { lock (gate) return status == "running"; } }
+        public CancellationToken Token { get { return cancellation.Token; } }
         public object Snapshot()
         {
             lock (gate) return new { id = Id, kind = Kind, status, message, progress, result, files = files.ToArray() };
@@ -49,12 +51,32 @@ namespace ClipStudio
         {
             lock (gate) if (cancel) throw new OperationCanceledException();
         }
+        public void Attach(Process process)
+        {
+            lock (gate)
+            {
+                Check();
+                child = process;
+                group = CreateJobObject(IntPtr.Zero, null);
+                if (group != IntPtr.Zero) AssignProcessToJobObject(group, process.Handle);
+            }
+        }
+        public void Detach(Process process)
+        {
+            lock (gate)
+            {
+                if (child != process) return;
+                child = null;
+                if (group != IntPtr.Zero) { CloseHandle(group); group = IntPtr.Zero; }
+            }
+        }
         public void Cancel()
         {
             lock (gate)
             {
                 if (status != "running") return;
                 cancel = true;
+                cancellation.Cancel();
                 message = "Остановка…";
                 if (group != IntPtr.Zero) TerminateJobObject(group, 1);
                 try { if (child != null && !child.HasExited) child.Kill(); } catch { }

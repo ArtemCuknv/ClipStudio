@@ -1,6 +1,7 @@
 import { $,api,chooseVideo,clamp,time,toast,track } from './core.js'
 import { icon } from './icons.js'
 import { lowerIndex,lowerLength,onePass } from './lower.js'
+import { bindBatchButton } from './batch.js'
 
 // The thumbnail sampler addresses sources in one continuous index.
 // Playback order comes exclusively from the clips on the timeline.
@@ -51,6 +52,7 @@ export class BottomQueue {
     this.items=[]
     this.index=-1
     $('queueAdd').onclick=()=>this.pick(true)
+    bindBatchButton(app)
   }
   get multi() {return this.items.length>1}
   get duration() {return this.items.at(-1)?.end||0}
@@ -180,6 +182,7 @@ export class BottomQueue {
       })
     }
     $('queueNow').textContent='Файлы · '+this.items.length
+    $('batchOpen').hidden=!this.items.length
     this.index=-1
   }
   mark(index) {

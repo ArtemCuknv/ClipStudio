@@ -1,0 +1,18 @@
+﻿#manyVideos {width:100%;margin-top:8px;height:34px}
+#manyPick {width:100%;margin-top:14px}
+#manyList {max-height:22vh;overflow:auto;padding-left:24px;color:#d4d4e5;line-height:1.75;font-size:13px;overflow-wrap:anywhere}
+#manyList:empty {display:none}
+#jobResult {white-space:pre-line}
+#animationDialog,#manyDialog {width:min(490px,94vw)}
+#animationForm .field-row {row-gap:0}
+#animationForm .field,#manyForm .field {min-width:0}
+#animationForm select,#manyForm select {min-width:0}
+.scenes {display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.scenes label {position:relative;cursor:pointer}
+.scenes span {display:grid;text-align:center;gap:6px;padding:10px 0;border-radius:10px;background:#282831;border:1px solid transparent;font-size:13px}
+.scenes b {font:28px/1 "Segoe UI Symbol",sans-serif;color:#c3b4ff}
+.scenes input[type=radio] {position:absolute;inset:0;opacity:0;height:100%;cursor:pointer;margin:0}
+.scenes input:checked+span {border-color:var(--mint);background:#193431}
+.scenes input:checked+span b {color:var(--mint)}
+.scenes input:focus-visible+span {outline:2px solid white;outline-offset:2px}
+@media(max-width:450px){#animationForm .field-row,#manyForm .field-row {grid-template-columns:1fr;row-gap:0}.scenes span{font-size:11px}}
