@@ -1,4 +1,4 @@
-import { $,clamp,pad,round,seconds,setTime,time,toast } from './core.js'
+import { $,clamp,pad,round,seconds,setTime,time,toast,isSolo } from './core.js'
 import { adjustLower,endOf,lowerIndex,lowerLength,lowerPosition,maxPieces,minPiece,
   onePass,placeLower,snapLower,splitLower,swapLower,visibleLower } from './lower.js'
 
@@ -13,7 +13,7 @@ export class LowerEditor {
     this.bind()
   }
   get clip() {return this.app.clip}
-  get enabled() {return Array.isArray(this.clip?.lower)}
+  get enabled() {return !isSolo(this.app.state) && Array.isArray(this.clip?.lower)}
   get length() {return this.clip?lowerLength(this.clip):0}
   get cursor() {return clamp(this.app.player.lowerTime,0,this.length)}
   get pieces() {return this.enabled?visibleLower(this.clip):[]}

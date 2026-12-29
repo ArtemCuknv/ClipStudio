@@ -42,6 +42,9 @@ namespace ClipStudio
         public Track top { get; set; }
         public Track bottom { get; set; }
         public string ratio { get; set; }
+        // Legacy requests omit this and retain the split layout.
+        public string layout { get; set; }
+        public int? blurStrength { get; set; }
         public int split { get; set; }
         public int contrast { get; set; }
         public double offset { get; set; }
@@ -55,20 +58,31 @@ namespace ClipStudio
 
         public void Validate(Library library)
         {
-            if (top == null || bottom == null) throw new UserError("Выберите оба видео.");
+            if (String.IsNullOrEmpty(layout)) layout = "split";
+            bool solo = layout != "split";
+            if (!new[] { "split", "single", "blur", "original" }.Contains(layout)) throw new UserError("Неизвестный режим кадра.");
+            if (top == null) throw new UserError("Выберите верхнее видео.");
+            if (!solo && bottom == null) throw new UserError("Выберите нижнее видео.");
             top.Validate(library);
-            bottom.Validate(library,true);
-            var lowerSources = new[] {bottom.Source}.Where(m=>m!=null)
+            if (!solo) bottom.Validate(library,true);
+            var lowerSources = solo ? new Media[0] : new[] {bottom.Source}.Where(m=>m!=null)
                 .Concat((bottom.more ?? new string[0]).Select(library.Get)).ToArray();
-            if ((width != 1080 && width != 720 && width != 540) || (fps != 30 && fps != 60))
+            bool native = layout == "original" && width == top.Source.width && width >= 2 && width <= 4096 && width % 2 == 0;
+            if (layout == "blur" && (blurStrength < 1 || blurStrength > 100))
+                throw new UserError("Сила размытия должна быть от 1 до 100.");
+            if ((!native && width != 1080 && width != 720 && width != 540) || (fps != 30 && fps != 60))
                 throw new UserError("Недопустимый формат экспорта.");
-            if (ratio == "9:16") height = width * 16 / 9;
+            if (layout == "original") height = Math.Max(2, 2 * (int)Math.Round(width * (double)top.Source.height / (2.0 * top.Source.width), MidpointRounding.AwayFromZero));
+            else if (ratio == "9:16") height = width * 16 / 9;
+            else if (solo && ratio == "16:9") height = Even(width * 9 / 16.0);
             else if (ratio == "4:5") height = Even(width * 1.25);
             else if (ratio == "1:1") height = width;
             else throw new UserError("Неизвестные пропорции кадра.");
-            if (split < 25 || split > 75 || contrast < -50 || contrast > 50)
+            if ((!solo && (split < 25 || split > 75)) || contrast < -50 || contrast > 50)
                 throw new UserError("Проверьте разделение кадра и контраст.");
-            boundary = Even(height * split / 100.0);
+            if (height > 8192 || (long)width * height > 9437184)
+                throw new UserError("Слишком большой кадр. Выберите меньшее разрешение.");
+            boundary = solo ? height : Even(height * split / 100.0);
             if (captions != null) captions.Validate(top.Source.duration,width);
             if (clips == null || clips.Length == 0 || clips.Length > 500) throw new UserError("Выберите фрагменты для рендера.");
             var available = lowerSources.GroupBy(m=>m.id).ToDictionary(group=>group.Key,group=>group.First());
@@ -78,8 +92,8 @@ namespace ClipStudio
                 if (clip == null || !(clip.start >= 0 && clip.end - clip.start >= .09 && clip.end <= top.Source.duration + .011) ||
                     clip.number < 1 || clip.number > 9999) throw new UserError("Границы фрагмента выходят за пределы видео.");
                 if (clip.banner != null) clip.banner.Validate(library, clip.end - clip.start, fps, width, height);
-                clip.Pieces=clip.lower;
-                if (clip.Pieces==null)
+                clip.Pieces=solo ? new LowerClip[0] : clip.lower;
+                if (!solo && clip.Pieces==null)
                 {
                     if (!(legacyOffset>=0) || Double.IsInfinity(legacyOffset))
                         throw new UserError("Проверьте начало нижнего видео.");
@@ -87,7 +101,7 @@ namespace ClipStudio
                     clip.Pieces=LowerClip.FromFiles(lowerSources,legacyOffset,length);
                     legacyOffset+=length;
                 }
-                LowerClip.Validate(clip, available);
+                if (!solo) LowerClip.Validate(clip, available);
                 if (clip.texts!=null)
                 {
                     if (clip.texts.Length>500 || clip.texts.Any(t=>t==null)) throw new UserError("Проверьте список надписей.");
@@ -104,6 +118,7 @@ namespace ClipStudio
             double scale = fill ? Math.Max(width / (double)m.width, h / (double)m.height)
                                 : Math.Min(width / (double)m.width, h / (double)m.height);
             int sw = Math.Max(2, Even(m.width * scale)), sh = Math.Max(2, Even(m.height * scale));
+            if (i == 0 && layout == "original") { sw = width; sh = h; }
             if (sw > 16384 || sh > 16384) throw new UserError("Слишком вытянутый исходник. Выберите «Вписать».");
             var filters = new List<string> {
                 "setpts=PTS-STARTPTS", "fps=" + fps, "scale=" + sw + ":" + sh + ":flags=bicubic", "setsar=1"
@@ -124,6 +139,28 @@ namespace ClipStudio
             return input + String.Join(",", filters) + (label ?? ("[v" + i + "]"));
         }
 
+        private string BlurredPicture(string input, double duration)
+        {
+            var m = top.Source;
+            double fill = Math.Max(width / (double)m.width, height / (double)m.height);
+            double fit = Math.Min(width / (double)m.width, height / (double)m.height);
+            int sw = Math.Max(width, Even(m.width * fill)), sh = Math.Max(height, Even(m.height * fill));
+            if (sw > 16384 || sh > 16384) throw new UserError("Слишком вытянутый исходник для размытия.");
+            int fw = Math.Max(2, Even(m.width * fit)), fh = Math.Max(2, Even(m.height * fit));
+            string graph = input + "setpts=PTS-STARTPTS,fps=" + fps;
+            if (contrast != 0)
+            {
+                string expr = "(val-127.5)*" + N(1 + contrast / 100.0) + "+127.5";
+                graph += ",format=gbrp,lutrgb=r=" + expr + ":g=" + expr + ":b=" + expr;
+            }
+            return graph + ",split=2[soloBgIn][soloFgIn];" +
+                "[soloBgIn]scale=" + sw + ":" + sh + ":flags=bicubic,crop=" + width + ":" + height +
+                ":(iw-ow)/2:(ih-oh)/2,gblur=sigma=" + N(width * (blurStrength ?? 55) / 1000.0) + ",setsar=1[soloBg];" +
+                "[soloFgIn]scale=" + fw + ":" + fh + ":flags=bicubic,setsar=1,format=yuv420p[soloFg];" +
+                "[soloBg][soloFg]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p," +
+                "tpad=stop_mode=clone:stop_duration=" + N(duration) + ",trim=duration=" + N(duration) + "[v0]";
+        }
+
         private List<string> Command(Segment clip, string target, string subtitles, Job job, double progress, double span, out double prepared)
         {
             var banner = clip.banner;
@@ -132,14 +169,19 @@ namespace ClipStudio
             var args = new List<string> { "-protocol_whitelist", "file,pipe", "-ss", N(clip.start),
                 "-t", N(length+.25), "-i", top.Source.file };
             var filters = new List<string>();
-            filters.Add(Picture("[0:" + top.Source.videoStream + "]", 0, top, boundary, length));
-            bool sequenceAudio = bottom.volume>0 && clip.Pieces.Any(p=>p.Source.audioStream>=0);
-            int bannerIndex=Sequence(args,filters,clip.Pieces,lowerLength,sequenceAudio,job,progress,span,out prepared);
+            bool solo = layout != "split";
+            if (layout == "blur") filters.Add(BlurredPicture("[0:" + top.Source.videoStream + "]", length));
+            else filters.Add(Picture("[0:" + top.Source.videoStream + "]", 0, top, boundary, length));
+            bool sequenceAudio = !solo && bottom.volume>0 && clip.Pieces.Any(p=>p.Source.audioStream>=0);
+            int bannerIndex = 1;
+            if (solo) prepared = 0;
+            else bannerIndex=Sequence(args,filters,clip.Pieces,lowerLength,sequenceAudio,job,progress,span,out prepared);
             if (banner != null) args.AddRange(new[] { "-protocol_whitelist", "file,pipe", "-i", banner.Source.file });
-            if (banner != null) banner.Video(filters, bannerIndex);
+            if (banner != null) banner.Video(filters, bannerIndex, solo);
+            else if (solo) filters.Add("[v0]null[out]");
             else filters.Add("[v0][v1]vstack=inputs=2:shortest=1[out]");
             var audio = new List<string>();
-            var tracks = new[] { top, bottom };
+            var tracks = solo ? new[] { top } : new[] { top, bottom };
             for (int i = 0; i < tracks.Length; i++)
             {
                 var t = tracks[i];

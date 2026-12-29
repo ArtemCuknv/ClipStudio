@@ -1,5 +1,5 @@
 import { bottomAt } from './queue.js'
-import { $,api,clamp,round,time,seconds,setTime,pad,dimensions,rangeFill,fileReady,toast,chooseVideo } from './core.js'
+import { $,api,clamp,round,time,seconds,setTime,pad,projectDimensions,isSolo,rangeFill,fileReady,toast,chooseVideo } from './core.js'
 import { icon } from './icons.js'
 import { applyBox,boxFor,byArea,byDimension,dragCorner,place,atPause } from './placement.js'
 
@@ -20,6 +20,14 @@ export class PauseEditor {
     this.dialog=$('spotDialog')
     this.video=$('spotSample')
     this.background={top:$('spotTop'),bottom:$('spotBottom')}
+    this.blurBackground=document.createElement('video')
+    Object.assign(this.blurBackground.style,{position:'absolute',objectFit:'cover',pointerEvents:'none',zIndex:'0',display:'none'})
+    this.blurBackground.muted=true
+    this.blurBackground.playsInline=true
+    $('spotFrame').prepend(this.blurBackground)
+    this.background.top.style.position='relative'
+    this.background.top.style.zIndex='1'
+    this.blurBackground.addEventListener('loadedmetadata',()=>this.syncTopBackground())
     this.observer=new ResizeObserver(()=>this.layout())
     this.observer.observe($('spotStage'))
     this.bind()
@@ -27,8 +35,7 @@ export class PauseEditor {
   get clip() { return this.app.clip }
   get length() { return this.clip.end-this.clip.start }
   get dims() {
-    const s=this.app.state
-    return dimensions(s.width,s.ratio,s.split)
+    return projectDimensions(this.app)
   }
   get cursor() { return clamp(this.app.player.pos-this.clip.start,0,this.length) }
   async open() {
@@ -59,10 +66,13 @@ export class PauseEditor {
     this.layout()
     this.updateAt()
     for (const [k,v] of Object.entries(this.background)) {
+      if (k==='bottom' && isSolo(this.app.state)) {empty(v);continue}
       const t=this.app.state[k]
       v.muted=true
-      v.style.objectFit=t.fit
-      v.style.objectPosition=t.fit==='cover'?100*t.x+'% '+100*t.y+'%':'50% 50%'
+      if (k==='bottom') {
+        v.style.objectFit=t.fit
+        v.style.objectPosition=t.fit==='cover'?100*t.x+'% '+100*t.y+'%':'50% 50%'
+      }
       v.style.filter=k==='top'?'contrast('+(100+this.app.state.contrast)+'%)':'none'
       v.loop=false
       const url=this.app.player.video[k].getAttribute('src')
@@ -81,6 +91,7 @@ export class PauseEditor {
       empty(v)
     }
     empty(this.video)
+    empty(this.blurBackground)
     this.item=null
     this.previewButton()
   }
@@ -153,7 +164,24 @@ export class PauseEditor {
     frame.style.height=d.height*scale+'px'
     this.background.top.style.height=100*d.boundary/d.height+'%'
     this.background.bottom.style.height=100*(d.height-d.boundary)/d.height+'%'
+    const solo=isSolo(this.app.state),layout=this.app.state.layout
+    this.background.top.style.objectFit=layout==='blur'?'contain':this.app.state.top.fit
+    this.background.top.style.objectPosition=layout==='blur'||layout==='original'||this.app.state.top.fit==='contain'?'50% 50%':`${this.app.state.top.x*100}% ${this.app.state.top.y*100}%`
+    this.background.bottom.hidden=solo
+    $('spotHold').parentElement.hidden=solo
+    const radius=d.width*scale*(this.app.state.blurStrength??55)/1000
+    frame.style.setProperty('--spot-bleed',radius+'px')
+    Object.assign(this.blurBackground.style,{display:layout==='blur'?'block':'none',inset:-radius+'px',width:`calc(100% + ${2*radius}px)`,height:`calc(100% + ${2*radius}px)`,filter:`blur(${radius}px) contrast(${100+this.app.state.contrast}%)`})
+    if(layout==='blur') this.syncTopBackground()
     if (this.item) this.geometry()
+  }
+  syncTopBackground() {
+    const mirror=this.blurBackground,top=this.background.top
+    if (this.app.state.layout!=='blur') { if (!mirror.paused) mirror.pause();return }
+    const src=this.app.media.top?.url
+    if (src&&mirror.getAttribute('src')!==src) { mirror.src=src;mirror.load();return }
+    if (mirror.readyState&&top.readyState&&!mirror.seeking&&Math.abs(mirror.currentTime-top.currentTime)>.1) mirror.currentTime=top.currentTime
+    if (!mirror.paused) mirror.pause()
   }
   sync(seekMain=false) {
     if (!this.dialog.open) return
@@ -162,7 +190,8 @@ export class PauseEditor {
       const frame=1/(this.app.media.top?.fps||30)
       top.currentTime=Math.min(this.clip.start+b.at,Math.max(this.clip.start,this.clip.end-frame))
     }
-    const m=this.app.media.bottom
+    this.syncTopBackground()
+    const m=isSolo(this.app.state)?null:this.app.media.bottom
     const elapsed=b.at+(b.pauseBottom?0:this.video.currentTime)
     const choice=m && bottomAt(this.app.queue.items,{...this.clip,banner:b},elapsed)
     bottom.hidden=!choice

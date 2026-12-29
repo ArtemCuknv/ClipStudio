@@ -58,11 +58,15 @@ namespace ClipStudio
             return tag;
         }
 
-        public void Video(List<string> filters, int index)
+        public void Video(List<string> filters, int index, bool soloCanvas = false)
         {
             string top = Freeze(filters, 0);
-            string bottom = pauseBottom ? Freeze(filters, 1) : "[v1]";
-            filters.Add(top + bottom + "vstack=inputs=2:shortest=1,settb=1/" + rate + ",setpts=N[canvas]");
+            if (soloCanvas) filters.Add(top + "null,settb=1/" + rate + ",setpts=N[canvas]");
+            else
+            {
+                string bottom = pauseBottom ? Freeze(filters, 1) : "[v1]";
+                filters.Add(top + bottom + "vstack=inputs=2:shortest=1,settb=1/" + rate + ",setpts=N[canvas]");
+            }
             // 4:2:0 overlay rounds its coordinates down to even numbers. Move
             // the missing pixel into a transparent margin on the insert alone.
             int dx = box.x % 2, dy = box.y % 2;

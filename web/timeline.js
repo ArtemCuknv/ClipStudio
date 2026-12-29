@@ -198,6 +198,7 @@ export class Timeline {
       this.drawPending = 0
       for (const key of ['top','bottom']) {
         const sampler = this[key], top = key==='top'
+        if (!top && !this.app.lower.enabled) continue
         const el = $(top?'stripTop':'stripBottom'), ctx = context(el)
         if (!this.clip || !sampler.media || !this.width) continue
         const h = el.clientHeight, frames = new Set()

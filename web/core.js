@@ -59,6 +59,24 @@ export function dimensions(width, ratio, split) {
   return { width, height, boundary: Math.round(height * split / 200) * 2 }
 }
 
+export const isSolo = state => ['original','single','blur'].includes(state.layout)
+
+export function nativeSize(media) {
+  const {width:w,height:h}=media
+  return w>=2 && h>=2 && w%2===0 && h%2===0 && w<=4096 && h<=8192 && w*h<=9437184
+}
+
+export function projectDimensions(app,width=app.state.width) {
+  const s=app.state,source=app.media.top
+  const ratio=s.layout==='original' && source ? source.width+':'+source.height : s.ratio
+  const dims=dimensions(width,ratio,s.split)
+  if (isSolo(s)) {
+    dims.height=Math.max(2,dims.height)
+    dims.boundary=dims.height
+  }
+  return dims
+}
+
 export function makeClips(duration, step) {
   const clips = []
   if (!Number.isFinite(step) || step < 1 || duration <= 0) return clips

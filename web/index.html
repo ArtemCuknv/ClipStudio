@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/captions.css">
   <link rel="stylesheet" href="/queue.css">
   <link rel="stylesheet" href="/series.css">
+  <link rel="stylesheet" href="/solo.css">
   <link rel="stylesheet" href="/lower.css">
   <script type="module" src="/editor.js"></script>
 </head>
@@ -28,7 +29,7 @@
       <button class="secondary cc-tool" id="ccButton" title="Субтитры по речи (C)" aria-label="Субтитры" aria-haspopup="dialog" disabled><i data-icon="cc"></i><span>Субтитры</span></button>
       <button class="secondary cc-tool" id="textButton" title="Надписи с таймером (T)" aria-label="Текст" aria-haspopup="dialog" disabled><i data-icon="type"></i><span>Текст</span></button>
       <button class="secondary" id="spotButton" title="Баннер на паузе (B)" aria-haspopup="dialog" disabled><i data-icon="speaker"></i>Баннер</button>
-      <button class="primary" id="export"><i data-icon="export"></i>Экспорт</button>
+      <button class="primary" id="export" disabled><i data-icon="export"></i>Экспорт</button>
     </div>
   </header>
 
@@ -80,6 +81,10 @@
           <button class="square small" id="splitClips" aria-label="Нарезать по длительности" title="Нарезать всё видео по длительности"><i data-icon="scissors"></i></button>
         </div>
         <div id="clipList"></div>
+        <div id="soloCuts">
+          <button id="cutHere" class="secondary" title="Разрезать фрагмент по курсору (S)"><i data-icon="scissors"></i>Разрезать</button>
+          <button id="wholeSource" class="secondary" title="Расширить выбранный фрагмент до границ исходника">Весь файл</button>
+        </div>
         <button id="addClip" class="add"><i data-icon="plus"></i>Добавить фрагмент</button>
       </section>
     </aside>
@@ -116,7 +121,18 @@
           <h2>Настройки</h2>
           <button class="square small" id="reset" title="Сбросить настройки кадра и звука" aria-label="Сбросить настройки"><i data-icon="refresh"></i></button>
         </div>
-        <div class="range-control">
+        <div id="layoutModes" role="group" aria-label="Режим монтажа">
+          <button disabled data-layout="split" title="Две видеодорожки в одном кадре"><i></i>Два экрана</button>
+          <button disabled data-layout="original" title="Сохранить пропорции исходника"><i></i>Нарезка</button>
+          <button disabled data-layout="single" title="Обрезать под выбранный формат"><i></i>Обрезка</button>
+          <button disabled data-layout="blur" title="Вписать видео целиком на размытом фоне"><i></i>Размытие</button>
+        </div>
+        <p id="layoutHint"></p>
+        <div class="range-control" id="blurControl">
+          <label for="blurStrength">Размытие фона <output for="blurStrength" id="blurValue">55%</output></label>
+          <input type="range" min="1" max="100" step="1" value="55" id="blurStrength">
+        </div>
+        <div class="range-control" id="splitControl">
           <label for="split">Разделение кадра <output for="split" id="splitValue">45 / 55</output></label>
           <input type="range" min="25" max="75" step="1" value="45" id="split">
         </div>
@@ -488,7 +504,7 @@
   <dialog id="manyDialog" aria-labelledby="manyTitle">
     <form id="manyForm">
       <div class="heading"><h2 id="manyTitle">Серия из файлов</h2><button class="square small" type="button" data-close aria-label="Закрыть"><i data-icon="close"></i></button></div>
-      <p>Каждый верхний файл целиком станет отдельным MP4. Кадрирование, громкость и пропорции берутся из проекта. Текст, субтитры и баннеры не переносятся.</p>
+      <p>Каждый файл целиком станет отдельным MP4. Кадрирование, громкость и пропорции берутся из проекта. Текст, субтитры и баннеры не переносятся.</p>
       <button id="manyPick" class="secondary" type="button"><i data-icon="folder"></i>Выбрать видео</button>
       <ol id="manyList"></ol>
       <label class="field">Нижняя дорожка<select name="mode"><option value="rotate">По одному из списка с повтором</option><option value="sequence">Все подряд по одному разу</option><option value="empty">Оставить пустой</option></select></label>
@@ -564,7 +580,7 @@
     <p>Потяните края выделения или введите время в секундах либо в формате чч:мм:сс.сс. Для поиска следующего момента нажмите на шкалу за пределами выделения и включите просмотр.</p>
     <p>Колесо мыши меняет масштаб шкалы. С зажатым Shift оно прокручивает её по горизонтали.</p>
     <p>Перетащите файл или ролик из списка на дорожку «Низ». Каждый отрезок проигрывается один раз. Тяните за середину, чтобы сдвинуть, за края — чтобы обрезать. Зажмите Alt для отключения привязки. Вставка поверх другого ролика заменяет перекрытую часть.</p>
-    <p>На нижней дорожке <kbd>S</kbd> разрезает ролик по курсору, <kbd>Ctrl</kbd> + <kbd>D</kbd> создаёт копию следом, <kbd>Delete</kbd> убирает выделенный отрезок.</p>
+    <p id="lowerHelp">На нижней дорожке <kbd>S</kbd> разрезает ролик по курсору, <kbd>Ctrl</kbd> + <kbd>D</kbd> создаёт копию следом, <kbd>Delete</kbd> убирает выделенный отрезок.</p>
     <p>Для рекламной паузы нажмите «Баннер». Введите площадь в процентах или размер в пикселях. По жёлтой метке на шкале можно посмотреть вставку. Перетащите её, чтобы изменить время.</p>
     <div class="actions"><button id="loadDemos" class="secondary">Открыть пример</button><button class="primary" data-close>Понятно</button></div>
   </dialog>

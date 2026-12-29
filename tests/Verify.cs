@@ -86,6 +86,7 @@ namespace ClipStudio
                 foreach (string dir in new[] { Util.Data, Util.Imports, Util.Cache, Util.Exports })
                     Directory.CreateDirectory(dir);
                 Check(Binaries.FFmpeg != null && Binaries.FFprobe != null, "FFmpeg and FFprobe available");
+                if (args[0]=="--solo-check") { SoloChecks.Run(new Library()); return 0; }
                 Check(Import.YoutubeId("https://youtu.be/AbC_1234-56?t=8") == "AbC_1234-56", "Short link");
                 Check(Import.YoutubeId("https://youtube.com/watch?a=b&v=AbC_1234-56&list=some") == "AbC_1234-56", "Single video, no playlist");
                 Reject(() => Import.YoutubeId("https://youtube.com.example.org/watch?v=AbC_1234-56"), "Foreign link rejected");
@@ -139,6 +140,7 @@ namespace ClipStudio
                 OverlayChecks.Run(library,top,bottom);
                 ManualChecks.Run(library);
                 RingsChecks.Run(library);
+                SoloChecks.Run(library);
                 UpdateChecks.Verify(Path.GetFullPath(Path.Combine(args[0],"..","..")));
                 return 0;
             }

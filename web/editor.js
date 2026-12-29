@@ -1,4 +1,5 @@
-import { $, all, api, defaults, track, clamp, round, time, seconds, setTime, pad, snap, fileReady, rangeFill, toast, chooseVideo } from './core.js'
+import { bindLayout,showLayout } from './solo.js'
+import { $, all, api, isSolo, defaults, track, clamp, round, time, seconds, setTime, pad, snap, fileReady, rangeFill, toast, chooseVideo } from './core.js'
 import { icons, icon } from './icons.js'
 import { Player } from './player.js'
 import { Timeline } from './timeline.js'
@@ -176,7 +177,7 @@ class Studio {
       if (key === 'top') {
         this.state.captions = null
         const start = m && initialTime>0 && initialTime<=m.duration-.1 ? initialTime : 0
-        const end=m?Math.min(start+30,m.duration):start
+        const end=m?(isSolo(this.state)?m.duration:Math.min(start+30,m.duration)):start
         const lower=this.clip?.lower ?? onePass(this.queue.items,0,end-start)
         this.state.clips = m ? [{start,end,lower}] : []
         this.state.active = 0
@@ -236,9 +237,7 @@ class Studio {
   }
   settings() {
     const s = this.state
-    $('ratioText').textContent = s.ratio
-    const dims = s.ratio.split(':').map(Number)
-    document.querySelector('.ratio-icon').style.width = Math.round(dims[0]/dims[1]*16)+'px'
+    showLayout(this)
     $('split').value = s.split
     $('splitValue').textContent = s.split+' / '+(100-s.split)
     $('contrast').value = s.contrast
@@ -451,10 +450,11 @@ class Studio {
     })
   }
   bindSettings() {
+    bindLayout(this)
     $('reset').onclick = () => {
       this.checkpoint()
       const s = this.state
-      Object.assign(s,{split:45,contrast:0,ratio:'9:16',top:track(s.top.id,100), bottom:{...track(s.bottom.id,0),more:s.bottom.more}})
+      Object.assign(s,{split:45,blurStrength:55,contrast:0,ratio:'9:16',top:track(s.top.id,100), bottom:{...track(s.bottom.id,0),more:s.bottom.more}})
       this.settings()
       this.player.syncBottom(true)
       this.timeline.drawStrips()
@@ -467,6 +467,7 @@ class Studio {
       el.oninput = () => {
         const n = Number(el.value)
         if (el.id==='split') this.state.split=n
+          else if (el.id==='blurStrength') this.state.blurStrength=n
         else if (el.id==='contrast') this.state.contrast=n
         else this.state[el.id.replace('Volume','')].volume=n
         this.settings()
@@ -537,11 +538,15 @@ class Studio {
       }
       if (e.ctrlKey || e.metaKey) {
         if (e.code==='KeyZ') { e.preventDefault();this.undo() }
-        if (e.code==='KeyD' && this.clip) {e.preventDefault();this.lower.duplicate()}
+        if (e.code==='KeyD' && this.clip && !isSolo(this.state)) {e.preventDefault();this.lower.duplicate()}
         return
       }
       if (this.clip && ['Delete','KeyS'].includes(e.code)) {
         e.preventDefault()
+        if (isSolo(this.state)) {
+          if (e.code==='KeyS') $('cutHere').click()
+          return
+        }
         if (e.code==='Delete') this.lower.remove()
         else this.lower.split()
         return

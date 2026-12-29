@@ -1,4 +1,4 @@
-import { $, all, clamp, setTime, time, dimensions, paint, toast, rangeFill } from './core.js'
+import { $, all, clamp, setTime, time, projectDimensions, isSolo, paint, toast, rangeFill } from './core.js'
 import { applyBox, boxFor, atPause } from './placement.js'
 import { icon } from './icons.js'
 import { bottomAt } from './queue.js'
@@ -8,10 +8,17 @@ export class Player {
   constructor(editor) {
     this.app = editor
     this.video = { top:$('topVideo'), bottom:$('bottomVideo') }
+    this.blurVideo = document.createElement('video')
+    Object.assign(this.blurVideo.style,{position:'absolute',objectFit:'cover',pointerEvents:'none',zIndex:'0',display:'none'})
+    this.blurVideo.muted=true
+    this.blurVideo.playsInline=true
+    this.blurVideo.addEventListener('loadedmetadata',()=>this.syncBlur())
     this.pos = 0
     this.playing = false
     this.session = 0
     this.panes = Object.fromEntries(all('[data-pane]').map(el => [el.dataset.pane, el]))
+    this.panes.top.prepend(this.blurVideo)
+    Object.assign(this.video.top.style,{zIndex:'1'})
     this.observer = new ResizeObserver(() => this.layout())
     this.observer.observe($('stage'))
     this.insert = $('insertVideo')
@@ -90,6 +97,7 @@ export class Player {
     this.passed=true
     this.showInsert(false)
     this.video.top.currentTime=this.pos
+    this.syncBlur()
     this.syncBottom(true)
     this.indicator()
     if (resume && this.pos<this.stopAt-.004) this.run()
@@ -117,45 +125,70 @@ export class Player {
     return this.clip ? lowerTime(this.clip,this.pos,this.inPause,this.passed,this.insert.currentTime) : 0
   }
   layout() {
-    const {ratio,split,contrast,width} = this.state
-    const dims = dimensions(width,ratio,split)
+    const {ratio,split,contrast,width,layout} = this.state
+    const dims = projectDimensions(this.app,width)
     const full = !!document.fullscreenElement
     const stage = $('frame').parentElement
     const margin = full ? 0 : stage.clientWidth < 500 ? 26 : 44
     const h = Math.min(stage.clientHeight - margin,(stage.clientWidth - margin) * dims.height / width)
     const w = Math.round(h * width / dims.height)
     if (w <= 0) return
-    const boundary = Math.round(h * dims.boundary / dims.height)
+    const boundary = isSolo(this.state) ? Math.round(h) : Math.round(h * dims.boundary / dims.height)
     Object.assign($('frame').style,{ width:w + 'px', height:Math.round(h) + 'px' })
     this.panes.top.style.height = boundary + 'px'
-    this.panes.bottom.style.height = Math.round(h) - boundary + 'px'
+    this.panes.bottom.style.height = Math.max(0,Math.round(h) - boundary) + 'px'
     $('divide').style.top = boundary + 'px'
     $('divide').setAttribute('aria-valuenow',split)
+    $('divide').hidden=isSolo(this.state)
     this.video.top.style.filter = 'contrast(' + (100 + contrast) + '%)'
+    const blurRadius=w*(this.state.blurStrength??55)/1000
+    this.blurVideo.style.inset=-blurRadius+'px'
+    this.blurVideo.style.width='calc(100% + '+(2*blurRadius)+'px)'
+    this.blurVideo.style.height='calc(100% + '+(2*blurRadius)+'px)'
+    this.blurVideo.style.filter='blur('+blurRadius+'px) contrast('+(100+contrast)+'%)'
     for (const key of ['top','bottom']) {
       const t = this.state[key], el = this.video[key], pane = this.panes[key]
       pane.classList.toggle('has-video', !!this.app.media[key])
-      pane.classList.toggle('can-move', !!this.app.media[key] && t.fit === 'cover')
-      el.style.objectFit = t.fit
-      el.style.objectPosition = t.fit === 'cover' ? (t.x*100) + '% ' + (t.y*100) + '%' : '50% 50%'
+      pane.classList.toggle('can-move', !!this.app.media[key] && t.fit === 'cover' && !(key==='top' && ['blur','original'].includes(layout)))
+      el.style.objectFit = key==='top' && layout==='blur' ? 'contain' : t.fit
+      el.style.objectPosition = key==='top' && ['blur','original'].includes(layout) ? '50% 50%' : t.fit === 'cover' ? (t.x*100) + '% ' + (t.y*100) + '%' : '50% 50%'
       el.volume = t.volume / 100
-      el.muted = !t.volume || this.inPause
+      el.muted = !t.volume || this.inPause || (key==='bottom' && isSolo(this.state))
+    }
+    this.blurVideo.style.display=layout==='blur'?'block':'none'
+    if (layout==='blur') {
+      const src=this.app.media.top?.url
+      if (src && this.blurVideo.getAttribute('src')!==src) { this.blurVideo.src=src;this.blurVideo.load() }
+      if (!src && this.blurVideo.hasAttribute('src')) {this.blurVideo.removeAttribute('src');this.blurVideo.load()}
+      this.syncBlur()
+    } else if (this.blurVideo.hasAttribute('src')) {
+      this.blurVideo.pause()
+      this.blurVideo.removeAttribute('src')
+      this.blurVideo.load()
     }
     if (this.inPause && this.clip?.banner) applyBox(this.clip.banner,dims,this.insert)
     this.app.captions?.paint()
   }
   poster() {
     const canvas = $('poster')
-    const dims = dimensions(180,this.state.ratio,this.state.split)
+    const dims = projectDimensions(this.app,180)
     canvas.width = dims.width
     canvas.height = dims.height
     const ctx = canvas.getContext('2d')
     ctx.fillStyle = '#000'
     ctx.fillRect(0,0,dims.width,dims.height)
     ctx.filter = 'contrast(' + (100 + this.state.contrast) + '%)'
-    paint(ctx,this.video.top,0,0,dims.width,dims.boundary,this.state.top)
+    const solo=isSolo(this.state), layout=this.state.layout
+    if (solo && layout==='blur') {
+      const bleed=dims.width*(this.state.blurStrength??55)/1000
+      ctx.save()
+      ctx.filter='blur('+bleed+'px) contrast('+(100+this.state.contrast)+'%)'
+      paint(ctx,this.video.top,-bleed,-bleed,dims.width+2*bleed,dims.height+2*bleed,{fit:'cover',x:.5,y:.5})
+      ctx.restore()
+      paint(ctx,this.video.top,0,0,dims.width,dims.height,{fit:'contain'})
+    } else paint(ctx,this.video.top,0,0,dims.width,solo?dims.height:dims.boundary,this.state.top)
     ctx.filter = 'none'
-    if (!this.video.bottom.hidden) paint(ctx,this.video.bottom,0,dims.boundary,dims.width,dims.height - dims.boundary,this.state.bottom)
+    if (!solo && !this.video.bottom.hidden) paint(ctx,this.video.bottom,0,dims.boundary,dims.width,dims.height - dims.boundary,this.state.bottom)
     if (this.inPause&&this.insert.readyState>=2) {
       const box=boxFor(this.clip.banner,dims)
       ctx.drawImage(this.insert,box.x,box.y,box.width,box.height)
@@ -200,6 +233,12 @@ export class Player {
     return active
   }
   syncBottom(force = false) {
+    if (isSolo(this.state)) {
+      this.video.bottom.pause();this.video.bottom.hidden=true
+      const spare=$('bottomStandby');spare.pause();spare.hidden=true
+      this.app.queue.mark(-1);this.bottomPiece=null
+      return
+    }
     const m = this.app.media.bottom, queue=this.app.queue
     if (queue.changing) return
     const b=this.clip?.banner
@@ -223,12 +262,20 @@ export class Player {
     if (!this.playing || ended || this.pos < this.clip.start || this.inPause&&b?.pauseBottom) video.pause()
     else if (video.paused && !video.ended && this.clock.readyState >= 2 && !this.clock.paused) video.play().catch(() => {})
   }
+  syncBlur() {
+    const v=this.blurVideo, top=this.video.top
+    if (this.state.layout!=='blur') { if (!v.paused) v.pause();return }
+    if (v.readyState>0 && !v.seeking && Math.abs(v.currentTime-top.currentTime)>.12) v.currentTime=top.currentTime
+    if (this.playing && !this.inPause && !top.paused && v.paused) v.play().catch(()=>{})
+    else if ((!this.playing || this.inPause || top.paused) && !v.paused) v.pause()
+  }
   seek(n,passed=false) {
     this.pause()
     if (this.inPause) this.showInsert(false)
     this.pos = clamp(n || 0,0,this.duration || 0)
     this.passed = !!this.clip?.banner && (passed || this.pos > atPause(this.clip)+.0001)
     if (this.duration && this.video.top.readyState > 0) this.video.top.currentTime = this.pos
+    this.syncBlur()
     this.syncBottom(true)
     this.indicator()
   }
@@ -256,6 +303,7 @@ export class Player {
     this.video.top.pause()
     this.video.bottom.pause()
     this.insert.pause()
+    this.blurVideo.pause()
     this.updateButton()
   }
   tick() {
@@ -279,6 +327,7 @@ export class Player {
       }
     }
     this.syncBottom()
+    this.syncBlur()
     this.indicator()
   }
   toggle() {
@@ -368,6 +417,7 @@ export class Player {
       let timer
       pane.onpointerdown = e => {
         if (!this.app.media[which] || e.button !== 0 || !e.isPrimary) return
+        const fixed=which==='top' && ['blur','original'].includes(this.state.layout)
         const video = this.video[which], t = this.state[which]
         const scale = Math.max(pane.clientWidth/video.videoWidth, pane.clientHeight/video.videoHeight)
         const extraW = scale*video.videoWidth-pane.clientWidth, extraH = scale*video.videoHeight-pane.clientHeight
@@ -375,6 +425,7 @@ export class Player {
         let moving = false
         pane.setPointerCapture(e.pointerId)
         pane.onpointermove = evt => {
+          if (fixed) return
           const dx = evt.clientX-e.clientX, dy = evt.clientY-e.clientY
           if (!moving && Math.hypot(dx,dy) < 4) return
           if (!moving) {
@@ -400,6 +451,7 @@ export class Player {
       pane.ondblclick = e => {
         if (e.target.closest('button')) return
         clearTimeout(timer); timer = 0
+        if (which==='top' && ['blur','original'].includes(this.state.layout)) return
         this.app.checkpoint()
         this.state[which].x = this.state[which].y = .5
         this.layout()

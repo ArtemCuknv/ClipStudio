@@ -1,0 +1,34 @@
+﻿#layoutModes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#layoutModes button {gap:7px;min-width:0;padding:0 6px;height:36px;border-radius:8px;
+  background:#23232b;color:#cecdd9;border:1px solid #ffffff0c;font-size:12px}
+#layoutModes button:hover {background:#32323c}
+#layoutModes button[aria-pressed=true] {background:#322b46;border-color:#9673ed;color:#dfd3ff}
+#layoutModes i {width:14px;height:18px;border:1.5px solid currentColor;border-radius:3px;position:relative;flex:none}
+#layoutModes i:before {content:'';position:absolute;inset:45% 1px auto;height:1.5px;background:currentColor}
+#layoutModes [data-layout=original] i {width:19px;height:13px;border-style:dashed}
+#layoutModes [data-layout=original] i:before {display:none}
+#layoutModes [data-layout=single] i:before {inset:3px -4px;height:auto;background:none;border:1px solid currentColor}
+#layoutModes [data-layout=blur] i {background:linear-gradient(145deg,#8b6fe3,#4fa89a)}
+#layoutModes [data-layout=blur] i:before {inset:5px 0;height:auto}
+#layoutHint {font-size:12px;line-height:1.5;color:var(--weak);margin:0}
+#layoutHint:empty,#soloCuts {display:none}
+body:not([data-layout=blur]) #blurControl,.solo .clip-row.has-lower .clip-content strong:after {display:none}
+#blurControl {margin-top:14px}
+body[data-layout=blur] #spotFrame #spotTop {background:transparent}
+body[data-layout=blur] #spotFrame>video:first-child {clip-path:inset(var(--spot-bleed,0px))}
+.solo .summary-poster canvas {max-width:145px;object-fit:contain}
+.solo #soloCuts {display:flex;gap:6px;margin-top:10px;flex:none}
+#soloCuts button {flex:1;padding:0 5px;gap:5px;height:34px;font-size:12px}
+.solo #swap,.solo [data-source=bottom],.solo [data-settings=bottom],.solo #splitControl,
+.solo #divide,.solo [data-pane=bottom],.solo #stripBottom,.solo .track-labels>div:last-child,
+.solo #lowerTools,.solo #lowerLane,.solo #lowerHint,.solo #lowerHelp,
+body[data-layout=blur] [data-fit=top],body[data-layout=original] [data-fit=top] {display:none}
+.solo {--timeline:calc(var(--tools) + var(--ruler) + var(--row) + 25px)}
+.solo #lanes {height:calc(var(--ruler) + var(--row))}
+.solo #selection,.solo #lanes .handle,.solo #lanes #spotMarker {bottom:-2px}
+.solo #lanes #playhead {bottom:-7px}
+.solo #ratioButton:disabled {opacity:.85}
+.solo #ratioButton:disabled .icon {display:none}
+@media(max-width:1140px) and (min-width:961px) {
+  #layoutModes button {font-size:11px;gap:4px;padding:0 2px}
+}

@@ -1,4 +1,4 @@
-import { $,all,api,clamp,time,pad,wait,dimensions,toast,makeClips,youtubeTime } from './core.js'
+import { $,all,api,clamp,time,pad,wait,projectDimensions,isSolo,nativeSize,toast,makeClips,youtubeTime } from './core.js'
 import { icon } from './icons.js'
 import { clipLength, forExport } from './placement.js'
 import { compileCaptions, compileTexts } from './words.js'
@@ -265,7 +265,7 @@ export class Dialogs {
     const clips = this.chosen()
     const dur = clips.reduce((sum,c)=>sum+clipLength(c),0)
     const count = clips.filter(c=>c.banner).length
-    $('exportInfo').textContent = this.app.state.ratio+'  ·  '+time(dur)+'  ·  '+(clips.length>1 ? 'Файлов: '+clips.length : '1 файл')
+    $('exportInfo').textContent = (this.app.state.layout==='original'?'Исходный':this.app.state.ratio)+'  ·  '+time(dur)+'  ·  '+(clips.length>1 ? 'Файлов: '+clips.length : '1 файл')
     $('exportCodec').textContent = 'MP4 · H.264'+(count?'  ·  '+(clips.length===1?'С баннером':'С баннером '+count+' из '+clips.length):'')
   }
   showExport(variants=null) {
@@ -277,11 +277,12 @@ export class Dialogs {
     $('exportPath').textContent = app.session.folder
     $('exportPath').title = app.session.folder
     $('quality').replaceChildren()
-    for (const w of [1080,720,540]) {
-      const dims = dimensions(w,s.ratio,s.split)
-      $('quality').add(new Option(w+' × '+dims.height,w))
+    const native=s.layout==='original' && nativeSize(app.media.top) ? app.media.top.width : null
+    for (const w of new Set([native,1080,720,540].filter(Boolean))) {
+      const dims = projectDimensions(app,w)
+      $('quality').add(new Option(w+' × '+dims.height+(w===native?' · Исходное':''),w))
     }
-    $('quality').value = s.width
+    $('quality').value = native && s.nativeOutput!==false ? native : s.width
     $('fps').value = s.fps
     $('which').replaceChildren(new Option('Фрагмент '+pad(s.active+1),'one'),new Option('Все по отдельности ('+s.clips.length+')','all'))
     $('which').value = s.clips.length>1 ? 'all' : 'one'
@@ -296,7 +297,7 @@ export class Dialogs {
     const tooMany = clips.length>500
     $('splitSummary').textContent = tooMany ? 'Больше 500 фрагментов. Увеличьте длительность.' :
       'Весь исходник (' + time(this.app.duration,false) + ') будет разделён на фрагменты. Получится: ' + clips.length +
-      '. Нижние ролики останутся на своих местах. Текущие фрагменты, надписи и баннеры будут заменены.'
+      (isSolo(this.app.state)?'. ':'. Нижние ролики останутся на своих местах. ')+'Текущие фрагменты, надписи и баннеры будут заменены.'
     $('splitForm').querySelector('[type=submit]').disabled = !clips.length || tooMany
     return clips
   }
@@ -322,7 +323,7 @@ export class Dialogs {
     $('shortcuts').onclick = () => {app.player.pause();open($('helpDialog'))}
     $('loadDemos').onclick = () => { $('helpDialog').close(); app.demos() }
     $('ratioButton').onclick = e => {
-      this.menu(e.currentTarget,['9:16','4:5','1:1'].map(ratio => [
+      this.menu(e.currentTarget,(isSolo(app.state)?['9:16','4:5','1:1','16:9']:['9:16','4:5','1:1']).map(ratio => [
         ratio, app.state.ratio===ratio?'check':'origin', () => {
           app.checkpoint()
           app.state.ratio = ratio
@@ -336,22 +337,25 @@ export class Dialogs {
     $('exportForm').onsubmit = async e => {
       e.preventDefault()
       const s = app.state
-      s.width = Number($('quality').value)
+      const width=Number($('quality').value)
+      if (s.layout==='original') s.nativeOutput=width===app.media.top.width
+      if ([540,720,1080].includes(width)) s.width=width
       s.fps = Number($('fps').value)
-      const dims = dimensions(s.width,s.ratio,s.split)
+      const dims = projectDimensions(app,width)
       app.player.layout()
       app.save()
       const button = e.submitter || e.target.querySelector('[type=submit]')
       button.disabled = true
       try {
         const selected=this.chosen()
-        if (!app.session.manualLower || !s.bottom.id && !app.session.emptyLower) {
+        if (!isSolo(s) && (!app.session.manualLower || !s.bottom.id && !app.session.emptyLower)) {
           app.session=await api.init()
           if (!app.session.manualLower || !s.bottom.id && !app.session.emptyLower)
             throw new Error('Обновите приложение для экспорта нижней дорожки. Выйдите из ClipStudio через значок у часов, снова запустите Start.cmd и обновите вкладку.')
         }
-        const job = await api.request('render', {...s,captions:compileCaptions(s.captions,dims,selected),
-          clips:selected.map(c=>({...forExport(c,dims),texts:compileTexts(c,dims)}))})
+        const solo=isSolo(s)
+        const job = await api.request('render', {...s,width,bottom:solo?null:s.bottom,captions:compileCaptions(s.captions,dims,selected),
+          clips:selected.map(c=>({...forExport(solo?{...c,lower:[]}:c,dims),texts:compileTexts(c,dims)}))})
         $('exportDialog').close()
         await this.follow(job)
       } catch(err) { showError($('exportDialog'),err.message) }

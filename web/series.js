@@ -1,15 +1,20 @@
-﻿import { $,api,chooseVideo,toast } from './core.js'
+﻿import { $,api,chooseVideo,toast,isSolo,nativeSize } from './core.js'
 import { onePass } from './lower.js'
 import { buildBatchClips,repeatLower } from './batch.js'
 
 export function fileRender(state,media,items,index,mode,width,fps) {
+  if (isSolo(state)) mode='empty'
+  if (state.layout==='original' && width===0) {
+    if (!nativeSize(media)) throw new Error('Исходное разрешение не подходит для MP4. Выберите ширину вручную.')
+    width=media.width
+  }
   const end=media.duration
   if (!(end>=.09)) throw new Error('Верхнее видео слишком короткое.')
   const sources=mode==='empty'?[]:mode==='rotate'?[items[index%items.length]]:items
   const lower=mode==='rotate'?repeatLower(sources[0],end):onePass(sources,0,end)
   return {
     title:media.name.replace(/\.[^.]+$/,''),width,fps,
-    ratio:state.ratio,split:state.split,contrast:state.contrast,
+    layout:state.layout,blurStrength:state.blurStrength,ratio:state.ratio,split:state.split,contrast:state.contrast,
     top:{...state.top,id:media.id},
     bottom:{...state.bottom,id:sources[0]?.id||null,more:sources.slice(1).map(m=>m.id)},
     clips:[{number:index+1,start:0,end,lower}]
@@ -135,9 +140,12 @@ export function bindSeries(app,dialogs) {
     if (app.busy) return
     app.player.pause()
     files=[]
-    many.width.value=app.state.width
+    many.width.querySelector('[value="0"]')?.remove()
+    if (app.state.layout==='original') many.width.add(new Option('Как у исходника','0'),0)
+    many.width.value=app.state.layout==='original' && app.state.nativeOutput!==false ? 0 : app.state.width
     many.fps.value=app.state.fps
-    many.mode.value=app.queue.items.length?'rotate':'empty'
+    many.mode.closest('label').hidden=isSolo(app.state)
+    many.mode.value=app.queue.items.length && !isSolo(app.state)?'rotate':'empty'
     many.mode.disabled=!app.queue.items.length
     preview()
     $('manyDialog').showModal()

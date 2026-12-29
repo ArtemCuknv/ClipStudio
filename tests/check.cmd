@@ -9,5 +9,6 @@ if not exist "%OUT%" mkdir "%OUT%"
 if errorlevel 1 exit /b 1
 set "INPUT=%CD%\web\media"
 if "%~1"=="--rings-check" set "INPUT=--rings-check"
+if "%~1"=="--solo-check" set "INPUT=--solo-check"
 "%OUT%\Verify.exe" "%INPUT%"
 exit /b %errorlevel%

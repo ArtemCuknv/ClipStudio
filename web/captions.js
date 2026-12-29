@@ -1,4 +1,4 @@
-import { $, api, clamp, round, time, seconds, setTime, rangeFill, dimensions, toast, pad } from './core.js'
+import { $, api, clamp, round, time, seconds, setTime, rangeFill, projectDimensions, toast, pad } from './core.js'
 import { icon } from './icons.js'
 import { WordPalette, titleWords } from './palette.js'
 import { wordColor, tokensOf, alignColors } from './words.js'
@@ -41,7 +41,7 @@ export class CaptionEditor {
   get selected() {return this.texts[this.idx]}
   get length() {return this.clip?clipLength(this.clip):0}
   get now() {return this.clip?elapsed(this.clip,this.player):0}
-  get dims() {return dimensions(this.state.width,this.state.ratio,this.state.split)}
+  get dims() {return projectDimensions(this.app)}
   hint(message,warning=false) {
     $('ccHint').classList.toggle('warning',warning)
     $('ccHint').textContent=message
